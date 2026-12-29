@@ -1,6 +1,6 @@
 """Check the structure of unsigned Mac archives without executing them."""
 from pathlib import Path
-import hashlib,sys,stat,struct,plistlib,zipfile
+import json,hashlib,sys,stat,struct,plistlib,zipfile
 for arch in sys.argv[1:] or ['arm64','x64']:
     root=Path('dist', 'Onsen Code-darwin-'+arch,'Onsen Code.app')
     archive,=Path('dist').glob('onsen-code-*-mac-'+arch+'*-unsigned.zip')
@@ -14,6 +14,8 @@ for arch in sys.argv[1:] or ['arm64','x64']:
         assert z.getinfo(binary).external_attr >> 16 & 0o111
         assert struct.unpack('<II',z.read(binary)[:8])==(0xfeedfacf,{'arm64':0x100000c,'x64':0x1000007}[arch])
         res=base+'Resources/'
+        assert info['CFBundleName']=='Onsen Code'
+        assert json.loads(z.read(res+'app/package.json'))['productName']=='Onsen Code'
         assert z.read(res+info['CFBundleIconFile'])==Path('Onsen Code.icns').read_bytes()
         assert z.read(res+'Electron-LICENSE') and z.read(res+'Electron-LICENSES.chromium.html')
         for p in [*Path('ui').glob('*'),*map(Path,['harness.cjs','runtime.cjs','desktop.cjs','preload.cjs','t3.cjs','mcp.cjs','node_modules/t3/bin/t3.mjs','node_modules/t3/package.json'])]:

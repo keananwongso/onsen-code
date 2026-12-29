@@ -27,6 +27,7 @@ await writeFile(
   join(dir, "package.json"),
   JSON.stringify({
     name: pkg.name,
+    productName: pkg.productName,
     version: pkg.version,
     main: pkg.main,
     license: pkg.license,
