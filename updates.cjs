@@ -15,19 +15,75 @@ function releasePage(key) {
   return pages[key];
 }
 
-// Only stable three-part versions participate in update notifications.
-function stable(value) {
-  return typeof value === "string" &&
-    /^v?\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(value)
-    ? value.replace(/^v/, "")
-    : null;
+// Only publish X.Y.Z or X.Y.Z-preview.N. A final outranks any preview
+// with the same three numeric components.
+function version(value, channel = "stable") {
+  if (typeof value !== "string") return null;
+  const match = /^v?(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(?:-preview\.(0|[1-9]\d{0,8}))?$/.exec(value);
+  if (!match || (match[4] && channel !== "preview")) return null;
+  return {
+    name: value.replace(/^v/, ""),
+    parts: [...match.slice(1, 4).map(Number), Number(match[4] ?? Infinity)],
+  };
 }
-function newer(latest, installed) {
-  if (!stable(latest) || !stable(installed)) return false;
-  const a = stable(latest).split(".").map(Number);
-  const b = stable(installed).split(".").map(Number);
+function newer(latest, installed, channel = "stable") {
+  const a = version(latest, channel)?.parts;
+  const b = version(installed, "preview")?.parts;
+  if (!a || !b) return false;
   const i = a.findIndex((n, i) => n !== b[i]);
   return i !== -1 && a[i] > b[i];
+}
+
+function downloadURL(latest, arch, suffix) {
+  if (
+    !["arm64", "x64"].includes(arch) ||
+    !latest ||
+    version(latest, "preview")?.name !== latest
+  ) return null;
+  return `${pages.app}/download/v${latest}/onsen-code-${latest}-mac-${arch}${suffix}`;
+}
+
+function assetURL(latest, arch = process.arch) {
+  return downloadURL(latest, arch, ".zip");
+}
+
+function dmgURL(latest, arch = process.arch) {
+  const demo = arch === "x64" ? "-demo" : "";
+  return downloadURL(latest, arch, `${demo}-unsigned.dmg`);
+}
+
+function macAsset(release, latest, url) {
+  if (
+    !url ||
+    release.tag_name !== `v${latest}` ||
+    release.draft !== false ||
+    release.prerelease !== latest.includes("-") ||
+    !Array.isArray(release.assets)
+  ) return null;
+  const filename = url.split("/").pop();
+  const asset = release.assets.find((a) => a?.name === filename);
+  if (
+    asset?.browser_download_url !== url ||
+    asset.state !== "uploaded" ||
+    !Number.isSafeInteger(asset.size) ||
+    asset.size <= 0 ||
+    typeof asset.digest !== "string" ||
+    !/^sha256:[a-f0-9]{64}$/.test(asset.digest)
+  ) return null;
+  return { url, size: asset.size, sha256: asset.digest.slice(7) };
+}
+
+function selectRelease(data, channel) {
+  const releases = channel === "preview" ? data : [data];
+  if (!Array.isArray(releases)) throw Error("Invalid release list");
+  let best;
+  for (const release of releases) {
+    const tag = version(release?.tag_name, channel);
+    if (!tag || release.draft || Boolean(release.prerelease) !== tag.name.includes("-"))
+      continue;
+    if (!best || newer(tag.name, best.tag_name, channel)) best = release;
+  }
+  return best;
 }
 
 async function installedCodex() {
@@ -38,14 +94,16 @@ async function installedCodex() {
     timeout: 5000,
     maxBuffer: 8192,
   });
-  return stable(stdout.trim().replace(/^codex-cli /, ""));
+  return version(stdout.trim().replace(/^codex-cli /, ""))?.name ?? null;
 }
 
 async function checkUpdates(
   demoOnly,
   request = fetch,
   localVersion = installedCodex,
+  channel = "stable",
 ) {
+  if (!["stable", "preview"].includes(channel)) throw Error("Unknown update channel");
   async function check(id, installed, url) {
     try {
       const response = await request(url, {
@@ -57,14 +115,23 @@ async function checkUpdates(
         return { id, installed, status: "No public release found" };
       if (!response.ok) throw Error();
       const data = await response.json();
-      const latest = stable(id === "app" ? data.tag_name : data.version);
-      if (!latest || data.draft || data.prerelease) throw Error();
-      const available = newer(latest, installed);
+      const release = id === "app" ? selectRelease(data, channel) : null;
+      if (id === "app" && !release)
+        return { id, installed, status: "No public release found" };
+      const latest = release
+        ? version(release.tag_name, channel).name
+        : version(data.version)?.name;
+      if (!latest) throw Error();
+      const available = newer(latest, installed, channel);
       return {
         id,
         installed,
         latest,
         available,
+        ...(release && {
+          asset: available ? macAsset(release, latest, assetURL(latest)) : null,
+          dmg: available ? macAsset(release, latest, dmgURL(latest)) : null,
+        }),
         status: !installed
           ? "Local version unavailable"
           : available
@@ -79,7 +146,7 @@ async function checkUpdates(
     check(
       "app",
       pkg.version,
-      `https://api.github.com/repos/${appRepo}/releases/latest`,
+      `https://api.github.com/repos/${appRepo}/releases${channel === "preview" ? "?per_page=100" : "/latest"}`,
     ),
   ];
   if (!demoOnly) {
@@ -94,4 +161,4 @@ async function checkUpdates(
   }
   return Promise.all(checks);
 }
-module.exports = { checkUpdates, releasePage, newer };
+module.exports = { checkUpdates, releasePage, newer, assetURL, dmgURL };
