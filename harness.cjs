@@ -1,0 +1,396 @@
+const { randomUUID: uuid } = require("node:crypto"),
+  { basename } = require("node:path"),
+  { setTimeout: delay } = require("node:timers/promises");
+const { T3 } = require("./t3.cjs");
+function provider(config) {
+  const p = config.providers.find(
+    (x) => x.instanceId === "codex" && x.driver === "codex",
+  );
+  if (
+    !p?.enabled ||
+    p.status !== "ready" ||
+    p.auth?.type !== "chatgpt" ||
+    p.auth.status !== "authenticated"
+  )
+    throw Error(
+      "Sign in with ChatGPT using npm run login first. API keys are not accepted.",
+    );
+  return p;
+}
+function catalog(p) {
+  return p.models
+    .filter((m) => !m.isCustom)
+    .map((m) => {
+      const d = m.capabilities?.optionDescriptors?.find(
+        (x) => x.id === "reasoningEffort",
+      );
+      return {
+        model: m.slug,
+        displayName: m.name,
+        isDefault: m.isDefault,
+        supportedReasoningEfforts: (d?.options || []).map((x) => ({
+          reasoningEffort: x.id,
+        })),
+        defaultReasoningEffort: d?.currentValue || d?.options?.[0]?.id,
+      };
+    });
+}
+class Harness {
+  client = new T3();
+  projects = new Map();
+  sessions = new Map();
+  commands = new Map();
+  approvals = new Map();
+  constructor(emit) {
+    this.emit = emit;
+  }
+  async ready(binary, env, folder) {
+    await this.client.boot(binary, env, folder);
+    let cfg = await this.client.request("server.getConfig");
+    for (
+      let n = 0;
+      n < 8 &&
+      !cfg.providers.find((x) => x.instanceId === "codex")?.models?.length;
+      n++
+    ) {
+      await delay(500);
+      cfg = await this.client.request("server.getConfig");
+    }
+    const p = provider(cfg),
+      models = catalog(p);
+    if (!models.length) throw Error("No Codex models available");
+    await this.shell();
+    this.client.onloss = () => this.recover();
+    await this.add(folder);
+    return { models, plan: "Codex", folder };
+  }
+  async shell() {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(Error("No T3 shell snapshot")),
+        12000,
+      );
+      this.client
+        .request(
+          "orchestration.subscribeShell",
+          { eventLogId: uuid() },
+          (x) => {
+            if (x.kind !== "snapshot") return;
+            this.log = x.snapshot.eventLogId;
+            this.known = x.snapshot.projects;
+            clearTimeout(timer);
+            resolve();
+          },
+        )
+        .catch((e) => {
+          clearTimeout(timer);
+          reject(e);
+        });
+    });
+  }
+  async add(folder) {
+    if (this.projects.has(folder)) return folder;
+    const found = this.known.find((x) => x.workspaceRoot === folder);
+    const projectId = found?.id || uuid();
+    if (!found)
+      await this.client.request("projects.mutate", {
+        type: "project.create",
+        commandId: uuid(),
+        projectId,
+        title: basename(folder) || folder,
+        workspaceRoot: folder,
+      });
+    this.projects.set(folder, projectId);
+    return folder;
+  }
+  async recover() {
+    if (this.recovery || this.client.closed) return;
+    this.recovery = (async () => {
+      for (let n = 0; n < 5 && !this.client.closed; n++) {
+        try {
+          await delay(300 * 2 ** n);
+          if (this.client.closed) return;
+          await this.client.connect();
+          await this.shell();
+          for (const s of this.sessions.values()) {
+            s.watching = false;
+            if (s.created) this.watch(s);
+          }
+          return;
+        } catch {}
+      }
+      for (const s of this.sessions.values())
+        if (s.active)
+          this.emit(s.id, "notice", "Disconnected. Check T3 before retrying.");
+      throw Error("T3 disconnected");
+    })();
+    try {
+      await this.recovery;
+    } catch {
+    } finally {
+      this.recovery = null;
+    }
+  }
+  async deliver(input) {
+    const { id, folder, text, model, effort, messageId, commandId } = input;
+    if (this.recovery) await this.recovery;
+    if (this.client.ws?.readyState !== 1) await this.recover();
+    const p = provider(await this.client.request("server.getConfig"));
+    const chosen = catalog(p).find((x) => x.model === model);
+    const projectId = this.projects.get(folder);
+    if (!chosen || !projectId || !text.trim() || input.attachments.length > 6)
+      throw Error("Invalid project, model or message");
+    if (
+      effort &&
+      !chosen.supportedReasoningEfforts.some(
+        (x) => x.reasoningEffort === effort,
+      )
+    )
+      throw Error("Reasoning level unavailable");
+    const modelSelection = {
+      instanceId: "codex",
+      model,
+      ...(effort ? { options: { reasoningEffort: effort } } : {}),
+    };
+    if (!this.sessions.has(id)) {
+      this.sessions.set(id, { id, folder, createId: uuid(), seen: new Set() });
+    }
+    const s = this.sessions.get(id);
+    if (s.folder !== folder)
+      throw Error("This thread has a fixed working folder");
+    if (!s.created) {
+      await this.client.dispatch({
+        type: "thread.create",
+        threadId: id,
+        projectId,
+        commandId: s.createId,
+        createdBy: "user",
+        creationSource: "web",
+        title: text.slice(0, 72),
+        modelSelection,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      s.created = true;
+    }
+    this.watch(s);
+    if (!this.commands.has(commandId)) {
+      const attachments = input.attachments.length
+        ? (
+            await this.client.request("assets.persistChatAttachments", {
+              threadId: id,
+              messageId,
+              attachments: input.attachments,
+            })
+          ).attachments
+        : [];
+      this.commands.set(commandId, {
+        type: "message.dispatch",
+        commandId,
+        createdBy: "user",
+        creationSource: "web",
+        threadId: id,
+        messageId,
+        text,
+        modelSelection,
+        attachments,
+        dispatchMode: { type: "start_immediately" },
+      });
+    }
+    s.run = null;
+    s.active = messageId;
+    this.emit(id, "sending", messageId);
+    const cmd = this.commands.get(commandId);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.client.dispatch(cmd);
+        break;
+      } catch (e) {
+        if (
+          attempt >= 2 ||
+          !["Disconnected", "No acknowledgement"].includes(e.message)
+        )
+          throw e;
+        if (s.active !== messageId) break;
+        this.emit(id, "reconnecting", messageId);
+        if (this.recovery) await this.recovery;
+        else await delay(500);
+      }
+    }
+    this.sync(s);
+    return { messageId };
+  }
+  watch(s) {
+    if (s.watching) return;
+    s.watching = true;
+    this.client
+      .request(
+        "orchestration.subscribeThread",
+        { threadId: s.id, eventLogId: this.log },
+        () => this.sync(s),
+      )
+      .catch((e) => {
+        s.watching = false;
+        if (e.message !== "Disconnected") this.emit(s.id, "notice", e.message);
+      });
+  }
+  sync(s) {
+    if (s.loading) {
+      s.again = true;
+      return;
+    }
+    s.loading = true;
+    setTimeout(async () => {
+      try {
+        const projection = await this.client.request(
+          "orchestration.getThreadProjection",
+          { threadId: s.id },
+        );
+        await this.apply(s, projection);
+      } catch (e) {
+        this.emit(s.id, "notice", e.message);
+      } finally {
+        s.loading = false;
+        if (s.again) {
+          s.again = false;
+          this.sync(s);
+        }
+      }
+    }, 55);
+  }
+  async apply(s, p) {
+    const run = p.runs.find((r) => r.userMessageId === s.active);
+    if (!run) return;
+    s.run = run.id;
+    const emit = (k, v) => this.emit(s.id, k, v);
+    emit("ack", s.active);
+    for (const [key, a] of this.approvals) {
+      if (a.threadId !== s.id) continue;
+      const request = p.runtimeRequests.find((x) => x.id === a.requestId);
+      if (request && request.status !== "pending") {
+        this.approvals.delete(key);
+        emit("resolved", key);
+      }
+    }
+    for (const a of p.subagents.filter((a) => a.runId === run.id)) {
+      const messages = p.messages
+        .filter((m) => m.nodeId === a.id && m.role === "assistant")
+        .map((m) => m.text);
+      emit("child", {
+        id: a.id,
+        title: a.title || "Subagent",
+        prompt: a.prompt,
+        status: a.status,
+        text: messages.join("\n") || a.result || a.progress || "",
+        origin: a.origin,
+      });
+    }
+    for (const m of p.messages.filter(
+      (m) =>
+        m.runId === run.id &&
+        m.role === "assistant" &&
+        (!m.nodeId || m.nodeId === run.rootNodeId),
+    ))
+      emit("text", { id: m.id, text: m.text });
+    for (const item of p.turnItems.filter((i) => i.runId === run.id)) {
+      if (s.seen.has(item.id)) continue;
+      if (item.type === "command_execution" || item.type === "reasoning") {
+        s.seen.add(item.id);
+        emit("tool", {
+          title:
+            item.title ||
+            (item.type === "reasoning" ? "Reasoning summary" : "Command"),
+          info: item.input || item.text || "No summary",
+        });
+      }
+      if (
+        item.type === "approval_request" &&
+        p.runtimeRequests.some(
+          (x) => x.id === item.requestId && x.status === "pending",
+        )
+      ) {
+        const key = uuid(),
+          detail = [item.requestKind, item.prompt, item.reason]
+            .filter(Boolean)
+            .join("\n");
+        this.approvals.set(key, {
+          threadId: s.id,
+          requestId: item.requestId,
+          canApprove: !!item.prompt && !item.fullAccessOverride,
+        });
+        s.seen.add(item.id);
+        emit("approval", {
+          key,
+          detail,
+          canApprove: this.approvals.get(key).canApprove,
+        });
+      }
+    }
+    if (
+      run.completedAt ||
+      [
+        "completed",
+        "interrupted",
+        "failed",
+        "cancelled",
+        "rolled_back",
+      ].includes(run.status)
+    ) {
+      const count = Math.max(
+        0,
+        ...p.checkpoints.map((c) => c.appRunOrdinal || 0),
+      );
+      if (count)
+        try {
+          const { diff } = await this.client.request(
+            "orchestration.getFullThreadDiff",
+            { threadId: s.id, toTurnCount: count },
+          );
+          if (diff)
+            emit(
+              "diff",
+              diff
+                .split(/(?=^diff --git )/m)
+                .filter(Boolean)
+                .map((d) => [d.match(/^\+\+\+ b\/(.+)$/m)?.[1] || "Patch", d]),
+            );
+        } catch {
+          emit("notice", "No checkpoint diff available");
+        }
+      for (const [key, a] of this.approvals)
+        if (a.threadId === s.id) this.approvals.delete(key);
+      s.active = null;
+      emit("end", { status: run.status });
+    }
+  }
+  async decide(key, allow) {
+    const a = this.approvals.get(key);
+    if (!a || (allow && !a.canApprove))
+      throw Error("This request cannot be approved here.");
+    await this.client.dispatch({
+      type: "runtime-request.respond",
+      threadId: a.threadId,
+      commandId: uuid(),
+      requestId: a.requestId,
+      decision: allow ? "accept" : "decline",
+    });
+    this.approvals.delete(key);
+  }
+  async stop(id) {
+    const s = this.sessions.get(id);
+    if (!s?.run || !s.active) throw Error("No active run yet");
+    await this.client.dispatch({
+      type: "run.interrupt",
+      commandId: uuid(),
+      threadId: id,
+      runId: s.run,
+      holdQueue: true,
+    });
+  }
+  close() {
+    this.client.close();
+  }
+}
+module.exports = { Harness, provider, catalog };

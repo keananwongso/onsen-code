@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
+<title>Onsen Code</title><script src="appearance.js"></script><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="shell">
+<aside><div id="rail">
+<header><b class="logo"></b><strong>Onsen Code</strong><button title="Hide sidebar" data-i="panel-left" id="hide"></button></header>
+<button id="new" data-i="square-pen">New thread<kbd>⌘ N</kbd></button>
+<button id="search" data-i="search">Search<kbd>⌘ K</kbd></button>
+<div class="label">Projects<button title="New project" data-i="plus" id="add"></button></div><div id="projects"></div>
+<div class="label">Recent<button id="clear" hidden>Show all</button></div><nav></nav>
+<div id="railFoot"><button id="account" data-i="flask-conical">Demo mode</button><button id="connections" data-i="plug" title="MCP connections" aria-label="MCP connections"></button><button id="settings" data-i="settings-2" title="Appearance" aria-label="Appearance"></button></div>
+</div><div id="grip"></div></aside>
+<div id="shade"></div>
+<main>
+<header><button id="show" title="Show sidebar" data-i="panel-left"></button><span id="crumb"></span><strong id="title"></strong><button title="Split view" id="split" data-i="columns-2"></button><button id="review" data-i="diff">Changes</button></header>
+<section><article></article></section>
+<footer>
+<button id="jump" title="Jump to latest" data-i="arrow-down" hidden></button>
+<form>
+<div id="images"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads"><textarea aria-label="Message" placeholder="Ask a follow-up…" rows="1"></textarea>
+<div class="row">
+<button type="button" id="attach" title="Attach screenshots" data-i="plus"></button><button type="button" id="folder" data-i="folder-open"></button><span class="spacer"></span>
+<select hidden id="model" aria-label="Model"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="modelButton"></button><select hidden id="effort" aria-label="Reasoning"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="effortButton"></button>
+<button id="send" title="Send"></button>
+</div></form>
+<div role="status" id="status"></div>
+</footer>
+</main>
+<div id="divider" role="separator" tabindex="0" aria-label="Resize panes" aria-orientation="vertical" hidden></div><main id="second" hidden><header><select aria-label="Second thread" id="other"></select><button data-i="x" title="Close split" id="unsplit"></button></header><section></section><footer>
+<button id="jump2" title="Jump to latest" data-i="arrow-down" hidden></button>
+<form>
+<div id="images2"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads2"><textarea aria-label="Second message" placeholder="Ask a follow-up…" rows="1"></textarea>
+<div class="row">
+<button type="button" id="attach2" title="Attach screenshots" data-i="plus"></button><button type="button" id="folder2" disabled data-i="folder-open"></button><span class="spacer"></span>
+<select hidden id="model2" aria-label="Second model"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="model2Button"></button><select hidden id="effort2" aria-label="Second reasoning"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="effort2Button"></button>
+<button id="send2" title="Send in second pane"></button>
+</div></form>
+<div role="status" id="status2"></div>
+</footer></main><div id="drawer" inert><div id="pane"><header><strong>Changes</strong><button title="Close changes" id="close" data-i="x"></button></header><div id="patch"></div></div></div>
+</div>
+<dialog><header><strong></strong><button title="Close" data-i="x"></button></header><div id="options"></div></dialog>
+<script src="icons.js"></script><script src="outbox.js"></script><script src="app.js"></script><script src="controls.js"></script></body></html>

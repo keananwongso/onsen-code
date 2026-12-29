@@ -1,0 +1,430 @@
+// Shared controls, scoped to the composer and the thread that opened the menu.
+function showAppearance() {
+  dialog("Appearance");
+  modal.classList.add("appearance");
+  const render = () => {
+    opts.replaceChildren();
+    const heading = (name) => opts.append(el("h3", "", name));
+    const active = (e, on) => e.setAttribute("aria-pressed", String(on));
+    heading("Mode");
+    const modes = el("div", "modes");
+    for (const [mode, name, glyph] of [
+      ["light", "Light", "sun"],
+      ["dark", "Dark", "moon"],
+      ["system", "System", "monitor"],
+    ]) {
+      const b = button(name, () => change({ mode }), glyph);
+      b.dataset.mode = mode;
+      modes.append(b);
+    }
+    opts.append(modes);
+    heading("Palette");
+    const palettes = el("div", "palettes");
+    for (const [key, name] of Object.entries(appearance.presets)) {
+      const b = button("", () => change({ theme: key }));
+      b.dataset.preset = key;
+      const mini = el("span", "mini");
+      mini.append(el("i"), el("i"), el("i"));
+      b.append(mini, el("span", "", name));
+      palettes.append(b);
+    }
+    opts.append(palettes);
+    heading("Typography");
+    for (const [k, name] of [
+      ["ui", "Interface"],
+      ["chat", "Conversation"],
+      ["code", "Code"],
+    ]) {
+      const line = el("div", "typeRow"),
+        label = el("label", "", name),
+        select = el("select");
+      select.id = "type-" + k;
+      label.htmlFor = select.id;
+      for (const font of Object.keys(appearance.fonts[k]))
+        select.add(new Option(font, font));
+      select.onchange = () => change({ [k]: select.value });
+      const step = el("div", "stepper"),
+        out = el("output");
+      out.id = k + "Size";
+      for (const delta of [-1, 1]) {
+        const b = button(delta === 1 ? "+" : "−", () =>
+          change({ [k + "Size"]: appearance.values[k + "Size"] + delta }),
+        );
+        b.setAttribute(
+          "aria-label",
+          (delta === 1 ? "Increase " : "Decrease ") +
+            name.toLowerCase() +
+            " size",
+        );
+        if (delta === 1) step.append(out);
+        step.append(b);
+      }
+      line.append(label, select, step);
+      opts.append(line);
+    }
+    const sample = el("div", "sample");
+    sample.append(
+      el("span", "", "Search the archive"),
+      el("code", "", "const results = find(query)"),
+    );
+    const bottom = el("div", "settingsEnd");
+    bottom.append(
+      button("Restore defaults", () => change(appearance.defaults)),
+      el("span", "saveLabel"),
+    );
+    opts.append(sample, bottom);
+    function change(patch) {
+      if (patch) appearance.apply(patch);
+      for (const b of modes.children)
+        active(b, b.dataset.mode === appearance.values.mode);
+      for (const b of palettes.children)
+        active(b, b.dataset.preset === appearance.values.theme);
+      for (const [k, [min, max]] of Object.entries(appearance.sizes)) {
+        const size = appearance.values[k + "Size"],
+          out = $("#" + k + "Size");
+        $("#type-" + k).value = appearance.values[k];
+        out.textContent = size + " px";
+        out.previousSibling.disabled = size <= min;
+        out.nextSibling.disabled = size >= max;
+      }
+      $(".saveLabel").textContent = appearance.persisted
+        ? "Saved on this device"
+        : "This session only";
+    }
+    change();
+  };
+  render();
+}
+$("#settings").onclick = showAppearance;
+modal.addEventListener("close", () => {
+  if (!modal.open) modal.classList.remove("appearance", "connections");
+});
+const pickerMenu = el("div", "popover");
+pickerMenu.hidden = true;
+pickerMenu.setAttribute("role", "menu");
+pickerMenu.id = "choices";
+body.append(pickerMenu);
+let picker = null;
+const descriptions = {
+  none: "No extra reasoning",
+  minimal: "Very short reasoning",
+  low: "Quick, focused tasks",
+  medium: "Balanced for everyday coding",
+  high: "More time for complex changes",
+  xhigh: "Deep reasoning for hard problems",
+  max: "Highest available reasoning",
+};
+function meter(value, options) {
+  const glyph = el("span", "meter"),
+    n = options.indexOf(value);
+  const active =
+    value === "none"
+      ? 0
+      : Math.round(1 + (3 * n) / Math.max(options.length - 1, 1));
+  for (let i = 0; i < 4; i++) glyph.append(el("i", i < active ? "filled" : ""));
+  glyph.setAttribute("aria-hidden", "true");
+  return glyph;
+}
+function updatePickers(suffix) {
+  for (const k of ["model", "effort"]) {
+    const selector = $("#" + k + suffix),
+      b = $("#" + k + suffix + "Button");
+    b.hidden = selector.options.length === 0;
+    const display = selector.selectedOptions[0]?.text || "Default";
+    b.setAttribute(
+      "aria-label",
+      (k === "model" ? "Model" : "Effort") +
+        " · " +
+        display +
+        (suffix ? " · right pane" : ""),
+    );
+    b.title = display;
+    b.replaceChildren();
+    if (k === "effort")
+      b.append(
+        meter(
+          selector.value,
+          Array.from(selector.options, (x) => x.value),
+        ),
+      );
+    b.append(el("span", "pickLabel", display));
+    b.insertAdjacentHTML("beforeend", icon("chevron-down"));
+  }
+}
+function dismissPicker(restore = false) {
+  if (!picker) return;
+  const b = picker.button;
+  picker = null;
+  b.setAttribute("aria-expanded", "false");
+  pickerMenu.hidden = true;
+  pickerMenu.replaceChildren();
+  if (restore) b.focus({ preventScroll: true });
+}
+function positionPicker() {
+  if (!picker) return;
+  const rect = picker.button.getBoundingClientRect();
+  if (!rect.width) {
+    dismissPicker();
+    return;
+  }
+  pickerMenu.style.maxHeight = Math.max(90, rect.top - 22) + "px";
+  pickerMenu.style.left =
+    Math.max(
+      8,
+      Math.min(
+        innerWidth - pickerMenu.offsetWidth - 8,
+        rect.right - pickerMenu.offsetWidth,
+      ),
+    ) + "px";
+  pickerMenu.style.bottom = innerHeight - rect.top + 8 + "px";
+}
+function openPicker(k, suffix) {
+  const t = suffix ? second : current,
+    b = $("#" + k + suffix + "Button"),
+    s = $("#" + k + suffix);
+  if (!t || t.readonly || !s.options.length || modal.open) return;
+  if (picker?.button === b) {
+    dismissPicker(true);
+    return;
+  }
+  dismissPicker();
+  picker = { owner: t, button: b, suffix };
+  const label = k === "model" ? "Model" : "Reasoning effort";
+  pickerMenu.setAttribute("aria-label", label);
+  b.setAttribute("aria-expanded", "true");
+  const head = el("div", "menuHeader", label);
+  head.append(el("span", "", live ? "Codex" : "Demo"));
+  pickerMenu.append(head);
+  const values = Array.from(s.options, (o) => o.value);
+  for (const option of s.options) {
+    const row = button("", () => {
+      if (picker?.owner !== (suffix ? second : current)) return dismissPicker();
+      s.value = option.value;
+      s.dispatchEvent(new Event("change"));
+      updatePickers(suffix);
+      dismissPicker(true);
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        b.animate([{ transform: "scale(.96)" }, { transform: "scale(1)" }], {
+          duration: 160,
+        });
+    });
+    row.setAttribute("role", "menuitemradio");
+    row.setAttribute("aria-checked", String(option.selected));
+    row.tabIndex = -1;
+    if (k === "effort") row.append(meter(option.value, values));
+    const copy = el("span", "menuCopy");
+    copy.append(el("strong", "", option.text));
+    if (k === "effort" && descriptions[option.value])
+      copy.append(el("small", "", descriptions[option.value]));
+    row.append(copy);
+    if (option.selected) row.insertAdjacentHTML("beforeend", icon("check"));
+    pickerMenu.append(row);
+  }
+  pickerMenu.hidden = false;
+  positionPicker();
+  pickerMenu
+    .querySelector("[aria-checked=true]")
+    ?.focus({ preventScroll: true });
+  pickerMenu
+    .querySelector("[aria-checked=true]")
+    ?.scrollIntoView({ block: "nearest" });
+}
+for (const suffix of ["", "2"]) {
+  for (const k of ["model", "effort"]) {
+    const b = $("#" + k + suffix + "Button");
+    b.setAttribute("aria-controls", "choices");
+    b.onclick = () => openPicker(k, suffix);
+    b.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        openPicker(k, suffix);
+      }
+    };
+  }
+  updatePickers(suffix);
+}
+window.addEventListener("resize", positionPicker);
+document.addEventListener("onsen-code-options", (e) => {
+  if (picker && picker.owner !== (picker.suffix ? second : current))
+    dismissPicker();
+  updatePickers(e.detail);
+});
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (
+      picker &&
+      !pickerMenu.contains(e.target) &&
+      !picker.button.contains(e.target)
+    )
+      dismissPicker();
+  },
+  true,
+);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.isComposing || modal.open) return;
+    const key = e.key.toLowerCase();
+    const use = (fn) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      fn();
+    };
+    if ((e.metaKey || e.ctrlKey) && key === ",")
+      return use(() => {
+        dismissPicker();
+        showAppearance();
+      });
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && ["i", "e"].includes(key))
+      return use(() =>
+        openPicker(
+          key === "i" ? "model" : "effort",
+          picker?.suffix ?? (e.target.closest("#second") ? "2" : ""),
+        ),
+      );
+    if (!picker) return;
+    if (key === "escape" || key === "tab")
+      return use(() => dismissPicker(true));
+    const rows = [...pickerMenu.querySelectorAll("button")],
+      i = rows.indexOf(document.activeElement);
+    if (["home", "end", "arrowdown", "arrowup"].includes(key))
+      use(() =>
+        rows[
+          key === "home"
+            ? 0
+            : key === "end"
+              ? rows.length - 1
+              : (i + (key === "arrowdown" ? 1 : -1) + rows.length) % rows.length
+        ].focus(),
+      );
+  },
+  true,
+);
+
+const profiles = {
+  dedicated: "Onsen Code · ~/.onsen-code/codex",
+  standard: "Local Codex · ~/.codex",
+};
+let selectedProfile = "dedicated";
+$("#connections").onclick = () => {
+  dialog("MCP connections");
+  modal.classList.add("connections");
+  const info = (text) => opts.append(el("p", "muted", text));
+  const results = el("div");
+  const show = (rows) => {
+    results.replaceChildren();
+    if (!rows.length)
+      results.append(el("p", "", "No servers returned for this profile."));
+    for (const row of rows) {
+      const detail = el("details"),
+        summary = el("summary", "", row.name);
+      const status = row.failed
+        ? "Discovery failed"
+        : row.state ||
+          (row.tools.length ? "Catalog returned" : "No runtime status");
+      summary.append(el("small", "muted", status));
+      detail.append(summary);
+      const auth =
+        {
+          notLoggedIn: "Sign-in required",
+          oAuth: "OAuth",
+          bearerToken: "Bearer authentication",
+          unsupported: "OAuth unsupported",
+          unknown: "Unknown",
+        }[row.auth] || "Unknown";
+      detail.append(
+        el("p", "muted", auth + " · " + row.tools.length + " tools"),
+      );
+      if (row.tools.length) detail.append(el("code", "", row.tools.join("\n")));
+      if (
+        row.auth === "notLoggedIn" &&
+        /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(row.name)
+      )
+        detail.append(el("code", "", prefix() + "codex mcp login " + row.name));
+      results.append(detail);
+    }
+  };
+  const prefix = () =>
+    selectedProfile === "standard"
+      ? 'CODEX_HOME="$HOME/.codex" '
+      : 'CODEX_HOME="$HOME/.onsen-code/codex" ';
+  if (!api || api.demoOnly) {
+    info(
+      "Demo · sample servers only. Discovery requires a supported desktop build.",
+    );
+    show([
+      {
+        name: "local-notes",
+        auth: "unsupported",
+        tools: ["search_notes", "list_tags"],
+        state: "Sample catalog",
+      },
+      {
+        name: "team-tracker",
+        auth: "notLoggedIn",
+        tools: [],
+        state: "Sample OAuth",
+      },
+    ]);
+    opts.append(results);
+    info(
+      "In the desktop app, choose a local Codex profile and check its servers. ChatGPT cloud connectors are separate.",
+    );
+    return;
+  }
+  const profile = el("select");
+  profile.setAttribute("aria-label", "Codex profile");
+  for (const [id, name] of Object.entries(profiles))
+    profile.add(new Option(name, id));
+  profile.value = selectedProfile;
+  profile.disabled = live;
+  opts.append(el("strong", "", "Codex profile"), profile);
+  info(
+    live
+      ? "This session is using the selected profile. Restart to change it."
+      : "Applies to discovery and the next Codex connection. The local Codex profile uses its existing configuration, including trusted servers. No credentials are copied.",
+  );
+  const examples = el("code");
+  function refreshExamples() {
+    examples.textContent =
+      prefix() + "codex mcp list\n" + prefix() + "codex mcp login SERVER";
+  }
+  profile.onchange = () => {
+    selectedProfile = profile.value;
+    results.replaceChildren();
+    refreshExamples();
+  };
+  const scan = button(
+    "Check servers",
+    async () => {
+      const requested = selectedProfile;
+      scan.disabled = true;
+      profile.disabled = true;
+      scan.textContent = "Checking…";
+      try {
+        const rows = await api.discover(requested);
+        if (rows && requested === selectedProfile && results.isConnected)
+          show(rows);
+      } catch (e) {
+        results.textContent = e.message;
+      } finally {
+        scan.disabled = false;
+        profile.disabled = live;
+        scan.textContent = "Check servers";
+      }
+    },
+    "refresh-cw",
+  );
+  scan.classList.add("primary");
+  opts.append(scan, results);
+  info(
+    "Checking can launch configured stdio processes or contact HTTP servers. Only check trusted profiles. Tool names are listed without executing tools.",
+  );
+  opts.append(el("h3", "", "Configure in Terminal"));
+  refreshExamples();
+  opts.append(examples);
+  info(
+    "Use codex mcp add to register a server. For OAuth, replace SERVER with its name, complete authorization in the browser, then recheck. Restart Onsen Code after configuration changes.",
+  );
+};

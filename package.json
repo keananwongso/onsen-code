@@ -1,0 +1,33 @@
+{
+  "name": "onsen-code",
+  "version": "0.2.0",
+  "productName": "Onsen Code",
+  "description": "Local desktop workspace for T3 Code and Codex",
+  "private": true,
+  "license": "MIT",
+  "main": "desktop.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test.cjs",
+    "demo": "node preview.cjs",
+    "visual": "node visual.cjs && node optimistic.cjs",
+    "setup": "node runtime.cjs",
+    "login": "node runtime.cjs login",
+    "smoke": "node smoke.cjs",
+    "desktop-test": "node desktop-test.cjs",
+    "audit": "node audit.cjs final && node stress.cjs",
+    "mac": "node mac.mjs",
+    "mac:arm64": "node mac.mjs arm64",
+    "mac:intel": "node mac.mjs x64",
+    "mcp-test": "node mcp-test.cjs",
+    "appearance": "node appearance-test.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "playwright-core": "1.66.1"
+  },
+  "dependencies": {
+    "t3": "0.1.18"
+  }
+}

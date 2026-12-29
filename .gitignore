@@ -1,0 +1,15 @@
+node_modules/
+shots/
+*.log
+upstream/
+t3/
+*.zip
+*-demo.html
+milestone/
+dist/
+
+.env
+.env.*
+.DS_Store
+.onsen-code/
+.codex/
