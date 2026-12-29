@@ -31,6 +31,7 @@ let second,
   filter,
   current,
   live = false,
+  recentFolders = [],
   models = [],
   railLimit = 60;
 const fixture = [
@@ -218,6 +219,13 @@ function list() {
       el("small", "", String(threads.filter((t) => t.folder === p).length)),
     );
     b.classList.toggle("active", filter === p);
+    ps.append(b);
+  }
+  for (const path of recentFolders) {
+    if (projects.includes(path)) continue;
+    const b = button("", () => openProject(path), "folder");
+    b.title = path;
+    b.append(el("span", "", label(path)), el("small", "", "Open"));
     ps.append(b);
   }
   $("#clear").hidden = !filter;
@@ -536,16 +544,22 @@ $("#search").onclick = () => {
   q.oninput();
   q.focus();
 };
-async function add() {
-  if (live) {
-    const path = await api.pick();
-    if (path) {
-      if (!projects.includes(path)) projects.push(path);
-      filter = null;
-      fresh(path);
-    }
-    return;
+async function openProject(recent) {
+  try {
+    const result = await api.pick(recent);
+    if (!result) return;
+    const { folder, recentFolders: saved } = result;
+    recentFolders = saved;
+    if (!projects.includes(folder)) projects.push(folder);
+    filter = null;
+    fresh(folder);
+  } catch (error) {
+    dialog("Could not open project");
+    opts.textContent = error.message;
   }
+}
+function add() {
+  if (live) return openProject();
   dialog("New demo project");
   const q = el("input");
   q.placeholder = "Project name";
@@ -1479,6 +1493,7 @@ async function connectCodex(recent) {
     outbox.rows.clear();
     live = true;
     models = data.models;
+    recentFolders = data.recentFolders || [];
     $("#model").replaceChildren(
       ...models.map((m) => new Option(m.displayName, m.model)),
     );

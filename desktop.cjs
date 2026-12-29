@@ -17,7 +17,16 @@ const { createMacUpdater, fetchAsset } = require("./mac-updater.cjs");
 let win,
   host,
   connecting = false;
-async function folder() {
+async function folder(recent, profile) {
+  if (recent !== undefined) {
+    if (!recentProjects().some(p => p.folder === recent && (!profile || p.profile === profile)))
+      throw Error("Choose this project in Finder first.");
+    const canonical = await fs.promises.realpath(recent).catch(() => null);
+    const stat = canonical === recent && await fs.promises.stat(recent).catch(() => null);
+    if (!stat || !stat.isDirectory())
+      throw Error("This project moved or is unavailable. Choose its folder again.");
+    return recent;
+  }
   const pick = await dialog.showOpenDialog(win, {
     properties: ["openDirectory"],
     title: "Choose a trusted project folder",
@@ -101,9 +110,11 @@ function saveProjects(items) {
 }
 function remember(folder, profile) {
   try {
-    saveProjects([{folder, profile}, ...recentProjects().filter(p => p.folder !== folder)]);
+    return saveProjects([{folder, profile}, ...recentProjects().filter(p => p.folder !== folder)])
+      .filter(p => p.profile === profile).map(p => p.folder);
   } catch {
     console.warn("Unable to save recent projects");
+    return [];
   }
 }
 let connectedProfile;
@@ -111,18 +122,8 @@ async function connect(profile, recent) {
   if (connecting || host) throw Error("Already connecting or connected");
   connecting = true;
   try {
-    let dir;
-    if (recent === undefined) {
-      dir = await folder();
-      if (!dir) return;
-    } else {
-      if (!recentProjects().some(p => p.folder === recent))
-        throw Error("Choose this project in Finder first.");
-      const canonical = await fs.promises.realpath(recent).catch(() => null);
-      if (canonical !== recent || !(await fs.promises.stat(recent)).isDirectory())
-        throw Error("This project moved or is unavailable. Choose its folder again.");
-      dir = recent;
-    }
+    const dir = await folder(recent);
+    if (!dir) return;
     const env = local(profile);
     if (!fs.existsSync(binary(env)))
       throw Error("Choose Install or verify T3 first.");
@@ -146,8 +147,7 @@ async function connect(profile, recent) {
     });
     const result = await host.ready(binary(env), env, dir);
     connectedProfile = profile;
-    remember(dir, profile);
-    return result;
+    return { ...result, recentFolders: remember(dir, profile) };
   } catch (e) {
     host?.close();
     host = null;
@@ -260,12 +260,23 @@ app.whenReady().then(() => {
     openRelease: (id) => shell.openExternal(releasePage(id)),
     discover,
     install,
-    pick: async () => {
-      const dir = await folder();
+    pick: async (recent) => {
+      if (!host || connecting) throw Error("Connect Codex first.");
+      const dir = await folder(recent, connectedProfile);
       if (!dir) return;
+      if (recent !== undefined) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: "question",
+          message: "Open this project with Codex?",
+          detail: dir + "\nOnly open projects you trust. Codex can inspect this folder.",
+          buttons: ["Cancel", "Open"],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        if (response !== 1) return;
+      }
       await host.add(dir);
-      remember(dir, connectedProfile);
-      return dir;
+      return { folder: dir, recentFolders: remember(dir, connectedProfile) };
     },
     files: (folder, query) => host.files(folder, query),
     send: (x) => host.deliver(x),

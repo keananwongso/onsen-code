@@ -60,12 +60,18 @@ const { chromium } = require("playwright-core"),
             },
           ];
         },
+        async pick(folder) {
+          if (folder !== "/tmp/another") throw Error("Unexpected project");
+          if (window.cancelPick) return;
+          return { folder, recentFolders: [folder, "/tmp/sample"] };
+        },
         async connect(profile) {
           if (window.cancelPick) return;
           calls.push(profile);
           return {
             folder: "/tmp/sample",
             plan: "Fixture",
+            recentFolders: ["/tmp/sample", "/tmp/another"],
             models: [
               {
                 model: "a",
@@ -253,6 +259,18 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.locator(".photos img").count(), 2);
     assert.equal(await p.inputValue("textarea"), "Next draft");
     assert.equal(await p.textContent(".delivery"), "Sent");
+    const saved = p.locator('#projects button[title="/tmp/another"]');
+    await p.evaluate(() => { window.cancelPick = true; });
+    await saved.click();
+    assert.equal(await p.inputValue("textarea"), "Next draft");
+    assert.equal(await p.textContent("#crumb"), "sample");
+    await p.evaluate(() => { window.cancelPick = false; });
+    await saved.click();
+    await p.waitForSelector('#crumb:has-text("another")');
+    assert.equal(await saved.count(), 1);
+    assert.equal(await p.inputValue("textarea"), "");
+    await p.click('#projects button[title="/tmp/sample"]');
+    assert.equal(await p.inputValue("textarea"), "Next draft");
     assert.match(await p.textContent("#status"), /completed/);
     console.log(
       "Interrupted two-image retry, late disconnect and draft retention passed",
