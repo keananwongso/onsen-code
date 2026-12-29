@@ -7,18 +7,18 @@
 <p align="center">Work with Codex in one pane and follow a subagent in the other.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/keananwongso/onsen-code/releases/download/v0.2.1-preview.1/onsen-code-0.2.1-preview.1-mac-arm64-unsigned.dmg">↓ Download for Mac</a></strong>
-  · <a href="https://github.com/keananwongso/onsen-code/releases/tag/v0.2.1-preview.1">Release notes</a>
+  <strong><a href="https://github.com/keananwongso/onsen-code/releases/download/v0.2.1-preview.2/onsen-code-0.2.1-preview.2-mac-arm64-unsigned.dmg">↓ Download for Mac</a></strong>
+  · <a href="https://github.com/keananwongso/onsen-code/releases/tag/v0.2.1-preview.2">Release notes</a>
   · <a href="#quick-start">Run from source</a>
 </p>
 
-<p align="center"><sub>Apple Silicon · macOS 13+ · Unsigned, unnotarized preview</sub></p>
+<p align="center"><sub>Apple Silicon · macOS 13+ · Ad-hoc signed preview · Gatekeeper rejects this build. <a href="#quick-start">Run from source</a></sub></p>
 
 ![Onsen Code showing a synthetic search task and its diff summary](appearance/light.png)
 
 ## Quick start
 
-**Mac preview** — Open the DMG, drag Onsen Code into Applications and eject the disk image. Launch Onsen Code from Applications. If macOS blocks it, keep protections enabled and run from source below. The demo needs no account. [Connect local Codex](https://github.com/keananwongso/onsen-code/blob/v0.2.1-preview.1/RELEASE.md#local-codex-and-mcp) for live sessions.
+**Mac preview** — Open the DMG, drag Onsen Code into Applications and eject the disk image. Launch Onsen Code from Applications. If macOS blocks it, keep protections enabled and run from source below. The demo needs no account. [Connect local Codex](https://github.com/keananwongso/onsen-code/blob/v0.2.1-preview.2/RELEASE.md#local-codex-and-mcp) for live sessions.
 
 **From source** — Install Node.js 24 and Git. From a terminal run
 
