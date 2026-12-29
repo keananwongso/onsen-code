@@ -24,7 +24,7 @@ const body = document.body,
   modal = $("dialog"),
   opts = $("#options"),
   api = window.onsenCode;
-const projects = ["atlas-web", "field-notes", "orbit-api"],
+const projects = [],
   threads = [],
   mobile = matchMedia("(max-width:760px)");
 let second,
@@ -161,7 +161,7 @@ $("#hide").onclick = $("#shade").onclick = () => rail(true);
 $("#show").onclick = () => rail(false);
 mobile.onchange = () => {
   rail(mobile.matches);
-  if (mobile.matches) pin(null);
+  if (mobile.matches && second) pin(null);
 };
 rail(mobile.matches);
 const grip = $("#grip");
@@ -576,14 +576,9 @@ $("#model").onchange = () => {
   current.effort = $("#effort").value;
 };
 $("#effort").onchange = () => (current.effort = $("#effort").value);
-$("#model").append(
-  new Option("GPT-5.4", "gpt-5.4"),
-  new Option("GPT-5 mini", "gpt-5-mini"),
-);
-efforts();
 $("#account").onclick = () => {
-  dialog(live ? "ChatGPT plan" : "Demo mode");
-  opts.append(
+  dialog(live ? "ChatGPT plan" : current ? "Demo mode" : "Codex setup");
+  if (current) opts.append(
     el(
       "p",
       "",
@@ -592,7 +587,7 @@ $("#account").onclick = () => {
         : "Scripted replies and sample diffs only. No files change. Model and reasoning controls are illustrative.",
     ),
   );
-  if (!live)
+  if (current && !live)
     choose(
       failNext ? "Disable simulated failure" : "Fail next send (demo)",
       () => {
@@ -609,7 +604,7 @@ $("#account").onclick = () => {
       ),
     );
   if (!live && api && !api.demoOnly) {
-    opts.append(el("p", "muted", "Profile · " + profiles[selectedProfile]));
+    opts.append(el("p", "muted", "Profile · " + profiles[startProfile.value]));
     choose(
       "Install or verify T3",
       async () => {
@@ -632,61 +627,14 @@ $("#account").onclick = () => {
       el(
         "code",
         "",
-        selectedProfile === "standard"
+        startProfile.value === "standard"
           ? 'CODEX_HOME="$HOME/.codex" codex login'
           : 'CODEX_HOME="$HOME/.onsen-code/codex" codex login',
       ),
     );
   }
   if (!live && api && !api.demoOnly)
-    choose(
-      "Connect local Codex",
-      async () => {
-        if (threads.some((t) => t.busy)) {
-          dialog("Finish the demo first");
-          opts.textContent =
-            "Stop running sample turns before switching to Codex.";
-          return;
-        }
-        try {
-          dialog("Connect local Codex");
-          opts.textContent =
-            "Choose a trusted project and confirm the plan connection. Connecting replaces the demo threads and drafts.";
-          const requestedProfile = selectedProfile;
-          const data = await api.connect(requestedProfile);
-          modal.close();
-          if (!data) return;
-          selectedProfile = requestedProfile;
-          pin(null);
-          for (const item of threads)
-            for (const image of item.images)
-              URL.revokeObjectURL(image.previewUrl);
-          for (const row of outbox.rows.values())
-            for (const image of row.payload.images)
-              URL.revokeObjectURL(image.previewUrl);
-          outbox.rows.clear();
-          live = true;
-          models = data.models;
-          $("#model").replaceChildren(
-            ...models.map((m) => new Option(m.displayName, m.model)),
-          );
-          $("#model").value = (
-            models.find((m) => m.isDefault) || models[0]
-          ).model;
-          efforts();
-          $("#account").textContent = "ChatGPT · " + data.plan;
-          projects.splice(0, projects.length, data.folder);
-          threads.length = 0;
-          filter = null;
-          fresh(data.folder);
-        } catch (e) {
-          modal.close();
-          dialog("Connection unavailable");
-          opts.textContent = e.message;
-        }
-      },
-      "shield-check",
-    );
+    choose("Connect local Codex", connectCodex, "shield-check");
   else if (!live)
     opts.append(el("p", "", "Use the desktop app to connect local Codex."));
 };
@@ -1275,7 +1223,7 @@ box.onkeydown = (e) => {
   }
 };
 document.onkeydown = (e) => {
-  if (modal.open || e.isComposing) return;
+  if (!current || modal.open || e.isComposing) return;
   const key = e.key.toLowerCase();
   if (e.metaKey || e.ctrlKey) {
     const fn = {
@@ -1411,72 +1359,140 @@ api?.events(({ id, type, value }) => {
   }
   follow(t);
 });
-for (const [folder, title, question, reply] of [
-  [
-    2,
-    "API rate limits",
-    "Which endpoints need a limit?",
-    "Start with sign-in and password recovery. Both accept anonymous traffic.",
-  ],
-  [
-    1,
-    "Organize release notes",
-    "Group the notes by audience.",
-    "I grouped the draft into user-facing changes, migration steps and developer tools.",
-  ],
-  [
-    0,
-    "Keyboard shortcuts",
-    "What shortcut opens search?",
-    "Press ⌘ K on Mac or Ctrl K on Linux and Windows.",
-  ],
-  [
-    1,
-    "Weekly digest layout",
-    "Suggest a simpler digest.",
-    "Lead with the week’s highlight, followed by three short updates and a link to the archive.",
-  ],
-  [
-    0,
-    "Refactor navigation",
-    "Where should the links live?",
-    "Keep the links in a shared configuration so both layouts use the same order.",
-  ],
-]) {
-  const t = thread(projects[folder], title);
-  user(t, question);
-  answer(t, reply);
-  t.status = "Completed";
+function openWorkspace() {
+  $("#welcome").hidden = true;
+  $("#rail").append($("#railFoot"));
+  $("#shell").hidden = false;
 }
-const child = thread(projects[0], "Accessibility audit");
-user(child, "Review the screen reader experience.");
-answer(
-  child,
-  "The empty state needs a live status region. Keep focus in the search input so the user can immediately change the query.",
-);
-child.status = "Done";
-const t = thread(projects[0], "Search empty state");
-child.parent = t;
-user(
-  t,
-  "Add an empty state to search when there are no matches. Keep recent searches visible when the input is blank.",
-);
-answer(t, "I’ll check how the search panel handles those two cases.");
-activity(
-  t,
-  "Read 3 files and made 2 edits",
-  "Read Search.tsx, Recent.tsx, Search.test.tsx\nEdited Search.tsx\nCreated EmptyState.tsx",
-);
-answer(
-  t,
-  "Search now shows a short hint when nothing matches. Clearing the input brings back recent searches, and screen readers announce the empty state.",
-);
-linkChild(child);
-t.files = fixture;
-card(t);
-answer(t, "Want me to run the search tests?");
-t.status = "Completed";
-select(t);
+async function connectCodex() {
+  if (threads.some((t) => t.busy)) {
+    dialog("Finish the demo first");
+    opts.textContent =
+      "Stop running sample turns before switching to Codex.";
+    return;
+  }
+  try {
+    dialog("Connect local Codex");
+    opts.textContent =
+      "Choose a trusted project and confirm the plan connection." +
+      (current ? " Connecting replaces the demo threads and drafts." : "");
+    const requestedProfile = startProfile.value;
+    const data = await api.connect(requestedProfile);
+    modal.close();
+    if (!data) return;
+    startProfile.value = requestedProfile;
+    if (second) pin(null);
+    for (const item of threads)
+      for (const image of item.images)
+        URL.revokeObjectURL(image.previewUrl);
+    for (const row of outbox.rows.values())
+      for (const image of row.payload.images)
+        URL.revokeObjectURL(image.previewUrl);
+    outbox.rows.clear();
+    live = true;
+    models = data.models;
+    $("#model").replaceChildren(
+      ...models.map((m) => new Option(m.displayName, m.model)),
+    );
+    $("#model").value = (
+      models.find((m) => m.isDefault) || models[0]
+    ).model;
+    efforts();
+    $("#account").textContent = "ChatGPT · " + data.plan;
+    projects.splice(0, projects.length, data.folder);
+    threads.length = 0;
+    filter = null;
+    openWorkspace();
+    fresh(data.folder);
+  } catch (e) {
+    modal.close();
+    dialog("Connection unavailable");
+    opts.textContent = e.message;
+  }
+}
+function startDemo() {
+  openWorkspace();
+  projects.push("atlas-web", "field-notes", "orbit-api");
+  $("#account").innerHTML = icon("flask-conical") + "Demo mode";
+  $("#model").append(
+    new Option("GPT-5.4", "gpt-5.4"),
+    new Option("GPT-5 mini", "gpt-5-mini"),
+  );
+  efforts();
+  for (const [folder, title, question, reply] of [
+    [
+      2,
+      "API rate limits",
+      "Which endpoints need a limit?",
+      "Start with sign-in and password recovery. Both accept anonymous traffic.",
+    ],
+    [
+      1,
+      "Organize release notes",
+      "Group the notes by audience.",
+      "I grouped the draft into user-facing changes, migration steps and developer tools.",
+    ],
+    [
+      0,
+      "Keyboard shortcuts",
+      "What shortcut opens search?",
+      "Press ⌘ K on Mac or Ctrl K on Linux and Windows.",
+    ],
+    [
+      1,
+      "Weekly digest layout",
+      "Suggest a simpler digest.",
+      "Lead with the week’s highlight, followed by three short updates and a link to the archive.",
+    ],
+    [
+      0,
+      "Refactor navigation",
+      "Where should the links live?",
+      "Keep the links in a shared configuration so both layouts use the same order.",
+    ],
+  ]) {
+    const t = thread(projects[folder], title);
+    user(t, question);
+    answer(t, reply);
+    t.status = "Completed";
+  }
+  const child = thread(projects[0], "Accessibility audit");
+  user(child, "Review the screen reader experience.");
+  answer(
+    child,
+    "The empty state needs a live status region. Keep focus in the search input so the user can immediately change the query.",
+  );
+  child.status = "Done";
+  const t = thread(projects[0], "Search empty state");
+  child.parent = t;
+  user(
+    t,
+    "Add an empty state to search when there are no matches. Keep recent searches visible when the input is blank.",
+  );
+  answer(t, "I’ll check how the search panel handles those two cases.");
+  activity(
+    t,
+    "Read 3 files and made 2 edits",
+    "Read Search.tsx, Recent.tsx, Search.test.tsx\nEdited Search.tsx\nCreated EmptyState.tsx",
+  );
+  answer(
+    t,
+    "Search now shows a short hint when nothing matches. Clearing the input brings back recent searches, and screen readers announce the empty state.",
+  );
+  linkChild(child);
+  t.files = fixture;
+  card(t);
+  answer(t, "Want me to run the search tests?");
+  t.status = "Completed";
+  select(t);
+}
+if (api && !api.demoOnly) {
+  $("#welcome").hidden = false;
+  $("#welcome > div").append($("#railFoot"));
+  $("#account").textContent = "Codex setup";
+  $("#connect").onclick = connectCodex;
+  $("#tryDemo").onclick = startDemo;
+} else startDemo();
 if (!navigator.platform.includes("Mac"))
   document
     .querySelectorAll("kbd")

@@ -30,7 +30,7 @@ npm test
 npm start
 ```
 
-Onsen Code starts in a local demo. Screenshots throughout this repository show synthetic data. Connect an eligible ChatGPT account locally only when you want to use Codex. [Mac packaging and profile setup](RELEASE.md) covers Apple Silicon and the Intel demo.
+The desktop source build opens a Codex profile picker. Choose **Local Codex · ~/.codex** to use an existing login, or **Explore demo** for sample projects. The browser preview and Intel demo only support simulated sessions. Screenshots throughout this repository show synthetic data. Connect an eligible ChatGPT account locally only when you want to use Codex. [Mac packaging and profile setup](RELEASE.md) covers Apple Silicon and the Intel demo.
 
 | Two independent approvals | Appearance settings |
 | --- | --- |
@@ -52,10 +52,10 @@ Use the circled arrow in the desktop sidebar to [check for app and Codex CLI upd
 
 Use a trusted personal machine with Node 24, npm, Git and the official Codex CLI on PATH. The source distribution includes no signed installer. Use this client locally for personal work.
 
-1. Run `npm ci` then `npm start` for the desktop demo. Electron may download its runtime on first launch.
+1. Run `npm ci` then `npm start` for the desktop app. Electron may download its runtime on first launch.
 2. For live mode run `npm run setup`. The pinned official t3 package fetches its matching release executable and checks its release checksum. No build of the monorepo is needed.
 3. Run `npm run login` on your own machine. Choose **Sign in with ChatGPT** in the official Codex flow using your eligible account. The helper launches `codex login` with a dedicated CODEX_HOME under ~/.onsen-code/codex. Never paste a token or API key into Onsen Code. To sign out, quit Onsen Code and use `CODEX_HOME="$HOME/.onsen-code/codex" codex logout` in a POSIX shell.
-4. Start Onsen Code, click **Demo mode → Connect local Codex**, choose a trusted directory and review the native consent prompt. Connection discards the in-memory sample workspace. Confirm the selected model and send only when ready. App startup and connection never submit a turn.
+4. Start Onsen Code, choose your profile and click **Connect local Codex**, choose a trusted directory and review the native consent prompt. Connection discards the in-memory sample workspace. Confirm the selected model and send only when ready. App startup and connection never submit a turn.
 
 Onsen Code requires an authenticated T3 Codex provider of type chatgpt. The account determines model availability, limits and any applicable credits. No key entry, API-key fallback or credential copying is implemented. Login and credentials remain under Codex control. This project uses T3's Codex integration, not an independent third-party OAuth registration or token transfer. Never host the desktop backend or expose its data directories.
 

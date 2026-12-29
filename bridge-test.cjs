@@ -57,6 +57,7 @@ const { chromium } = require("playwright-core"),
           ];
         },
         async connect(profile) {
+          if (window.cancelPick) return;
           calls.push(profile);
           return {
             folder: "/tmp/sample",
@@ -111,8 +112,14 @@ const { chromium } = require("playwright-core"),
       /CODEX_HOME="\$HOME\/.codex" codex mcp login test-service/,
     );
     await p.keyboard.press("Escape");
-    await p.click("#account");
-    await p.getByText("Connect local Codex", { exact: true }).click();
+    assert.equal(await p.inputValue("#startProfile"), "standard");
+    await p.evaluate(() => { window.cancelPick = true; });
+    await p.click("#connect");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    assert(await p.isVisible("#welcome"));
+    assert.equal(await p.locator("#projects button, nav button").count(), 0);
+    await p.evaluate(() => { window.cancelPick = false; });
+    await p.click("#connect");
     await p.waitForSelector('#account:has-text("Fixture")');
     assert.deepEqual(await p.evaluate(() => calls), ["standard", "standard"]);
     assert.equal(await p.inputValue("#effort"), "xhigh");

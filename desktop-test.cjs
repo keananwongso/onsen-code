@@ -16,7 +16,26 @@ const { _electron } = require("playwright-core"),
   try {
     const page = await app.firstWindow();
     page.setDefaultTimeout(5000);
-    await page.waitForSelector(".card", { timeout: 15000 });
+    await page.waitForSelector("#connect", { timeout: 15000 });
+    assert.equal(await page.locator(".card, nav button, #projects button").count(), 0);
+    assert(!(await page.isVisible("textarea")));
+    await page.setViewportSize({ width: 620, height: 520 });
+    await page.locator("#startProfile").evaluate((select) => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      for (const size of [14, 17]) {
+        document.documentElement.style.setProperty("--ui-size", size + "px");
+        ctx.font = getComputedStyle(select).font;
+        for (const option of select.options)
+          if (ctx.measureText(option.text).width + 50 > select.clientWidth)
+            throw Error("Clipped Codex profile: " + option.text);
+      }
+      document.documentElement.style.setProperty("--ui-size", "14px");
+    });
+    await page.setViewportSize({ width: 1320, height: 860 });
+    await page.keyboard.press("Meta+n");
+    assert.equal(await page.locator("nav button").count(), 0);
+    await page.click("#tryDemo");
+    await page.waitForSelector(".card");
     await page.setViewportSize({ width: 1320, height: 860 });
     await page.waitForTimeout(350);
     console.log(
@@ -39,7 +58,7 @@ const { _electron } = require("playwright-core"),
       );
     }
     await page.click("#account");
-    assert.equal(await page.getByText("Connect local Codex").count(), 1);
+    assert.equal(await page.locator("dialog").getByText("Connect local Codex").count(), 1);
     await page.keyboard.press("Escape");
     await page.fill("textarea", "Parent draft");
     await page.click(".threadLink");

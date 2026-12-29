@@ -3,7 +3,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
 <title>Onsen Code</title><script src="appearance.js"></script><link rel="stylesheet" href="style.css"></head>
 <body>
-<div id="shell">
+<div id="welcome" hidden>
+  <div>
+    <b class="logo" aria-hidden="true"></b>
+    <h1>Onsen Code</h1>
+    <p>Connect Codex to a trusted project folder.</p>
+    <label>Codex profile<select id="startProfile"></select></label>
+    <button id="connect" class="primary" data-i="folder-open">Connect local Codex</button>
+    <button id="tryDemo">Explore demo</button>
+  </div>
+</div>
+<div id="shell" hidden>
 <aside><div id="rail">
 <header><b class="logo"></b><strong>Onsen Code</strong><button title="Hide sidebar" data-i="panel-left" id="hide"></button></header>
 <button id="new" data-i="square-pen">New thread<kbd>⌘ N</kbd></button>

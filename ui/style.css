@@ -470,7 +470,7 @@ textarea {
   gap: 4px;
 }
 :is(#folder, #folder2),
-select {
+form select {
   padding: 6px;
   max-width: 30%;
   font-size: max(11px, calc(var(--ui-size) - 2px));
@@ -678,7 +678,7 @@ h1 {
   }
 
   :is(#folder, #folder2),
-  select {
+  form select {
     max-width: 28%;
     padding: 3px;
   }
@@ -1682,4 +1682,54 @@ form > .row {
 .updatePanel input {
   width: auto;
   margin: 0;
+}
+
+#welcome {
+  height: 100dvh;
+  display: grid;
+  overflow: auto;
+  text-align: center;
+}
+#welcome > div {
+  margin: auto;
+  width: min(25em, 90vw);
+  padding: 24px 0;
+}
+#welcome .logo {
+  width: 50px;
+  height: 50px;
+}
+#welcome h1 {
+  margin: 10px 0;
+}
+#welcome p,
+#welcome label,
+#tryDemo {
+  color: var(--dim);
+}
+#welcome label {
+  display: block;
+  text-align: left;
+  margin: 26px 0 12px;
+}
+#startProfile,
+#connect,
+#tryDemo {
+  width: 100%;
+  padding: 11px;
+  border-radius: 10px;
+  justify-content: center;
+}
+#startProfile {
+  display: block;
+  font: inherit;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+#welcome #railFoot {
+  margin-top: 20px;
+}
+#welcome #account {
+  margin-right: auto;
 }

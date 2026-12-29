@@ -306,7 +306,9 @@ const profiles = {
   dedicated: "Onsen Code · ~/.onsen-code/codex",
   standard: "Local Codex · ~/.codex",
 };
-let selectedProfile = "dedicated";
+const startProfile = $("#startProfile");
+for (const [id, name] of Object.entries(profiles))
+  startProfile.add(new Option(name, id));
 $("#connections").onclick = () => {
   dialog("MCP connections");
   modal.classList.add("connections");
@@ -346,7 +348,7 @@ $("#connections").onclick = () => {
     }
   };
   const prefix = () =>
-    selectedProfile === "standard"
+    startProfile.value === "standard"
       ? 'CODEX_HOME="$HOME/.codex" '
       : 'CODEX_HOME="$HOME/.onsen-code/codex" ';
   if (!api || api.demoOnly) {
@@ -377,7 +379,7 @@ $("#connections").onclick = () => {
   profile.setAttribute("aria-label", "Codex profile");
   for (const [id, name] of Object.entries(profiles))
     profile.add(new Option(name, id));
-  profile.value = selectedProfile;
+  profile.value = startProfile.value;
   profile.disabled = live;
   opts.append(el("strong", "", "Codex profile"), profile);
   info(
@@ -391,20 +393,20 @@ $("#connections").onclick = () => {
       prefix() + "codex mcp list\n" + prefix() + "codex mcp login SERVER";
   }
   profile.onchange = () => {
-    selectedProfile = profile.value;
+    startProfile.value = profile.value;
     results.replaceChildren();
     refreshExamples();
   };
   const scan = button(
     "Check servers",
     async () => {
-      const requested = selectedProfile;
+      const requested = startProfile.value;
       scan.disabled = true;
       profile.disabled = true;
       scan.textContent = "Checking…";
       try {
         const rows = await api.discover(requested);
-        if (rows && requested === selectedProfile && results.isConnected)
+        if (rows && requested === startProfile.value && results.isConnected)
           show(rows);
       } catch (e) {
         results.textContent = e.message;
