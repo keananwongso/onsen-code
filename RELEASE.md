@@ -13,7 +13,7 @@ npm start
 
 Quit the app before packaging. Run `npm run mac:arm64` on Apple Silicon or `npm run mac:intel` for the Intel demo. `npm run mac` selects the Node architecture. Output is in dist/ as an `Onsen Code.app` directory under `Onsen Code-darwin-ARCH` and an unsigned ZIP. On Intel the pinned T3 0.1.18 npm launcher lists no darwin-x64 runtime, so the Intel package disables backend controls. Use a native arm64 shell and Node on Apple Silicon. No universal binary is included.
 
-The packaging scripts produce unsigned development builds. Mac launch, Developer ID signing and notarization have not been verified. Gatekeeper may block them. If blocked, use the source instructions above. Keep macOS protections enabled. A distributable release still needs a Mac build, Developer ID, hardened runtime, notarization and testing. [Electron signing guide](https://www.electronjs.org/docs/latest/tutorial/code-signing).
+The packaging scripts produce unsigned development builds. The arm64 app executable launched on a development Mac. Run `python3 verify-mac.py arm64` after packaging to check the archive, icon, product name and embedded source. Finder launch on a clean computer, Developer ID signing and notarization remain unverified. Gatekeeper may block them. If blocked, use the source instructions above. Keep macOS protections enabled. A distributable release still needs a Mac build, Developer ID, hardened runtime, notarization and testing. [Electron signing guide](https://www.electronjs.org/docs/latest/tutorial/code-signing).
 
 ## Local Codex and MCP
 
