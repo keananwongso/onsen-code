@@ -172,7 +172,8 @@ aside {
 }
 .logo {
   background: var(--green);
-  mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M7%2012C9%208%204%207%207%203M12%2011C14.5%207%209%206%2012%201.5M17%2012C19%208%2014%207%2017%203M4%2013C-5%2023%2029%2023%2020%2013M7%2016C10%2017.5%2014%2017.5%2017%2016%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%222.05%22/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M7%2012C9%208%204%207%207%203M12%2011C14.5%207%209%206%2012%201.5M17%2012C19%208%2014%207%2017%203M4%2013C-5%2023%2029%2023%2020%2013M7%2016C10%2017.5%2014%2017.5%2017%2016%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%222.05%22/%3E%3C/svg%3E")
+    center / contain no-repeat;
   display: inline-block;
   position: relative;
   width: 23px;
@@ -313,8 +314,8 @@ article {
   width: fit-content;
   max-width: 84%;
   margin: 0 0 30px auto;
-  border-radius: 18px 18px 5px 18px;
-  font-size: max(14px, calc(var(--chat-size) - 3px));
+  border-radius: 16px;
+  font-size: max(14px, calc(var(--chat-size) - 2px));
   white-space: pre-wrap;
   line-height: 1.55;
 }
@@ -429,7 +430,13 @@ footer {
   padding-top: 7px;
 }
 form {
-  padding: 14px 14px 10px;
+  padding: 0;
+}
+.inputLine {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 9px 10px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -440,7 +447,7 @@ form {
     border 0.16s,
     box-shadow 0.16s;
 }
-form:focus-within {
+.inputLine:focus-within {
   border-color: var(--focus);
   box-shadow:
     0 2px 14px var(--halo),
@@ -454,8 +461,9 @@ textarea {
   line-height: 24px;
   max-height: 22vh;
   outline: none !important;
-  padding: 2px 4px;
-  margin-bottom: 18px;
+  min-width: 0;
+  padding: 5px 0;
+  margin: 0;
 }
 .row {
   font-size: max(11px, calc(var(--ui-size) - 1px));
@@ -498,7 +506,7 @@ select {
   box-shadow: 0 2px 9px var(--shadow);
 }
 :is(#status, #status2) {
-  height: 42px;
+  height: 32px;
   font-size: max(11px, calc(var(--ui-size) - 2px));
   color: var(--dim);
   padding: 0 6px;
@@ -510,7 +518,6 @@ select {
 .progress {
   color: var(--green);
   font-weight: 450;
-  animation: breathe 1s infinite alternate;
 }
 .busy:before {
   content: "";
@@ -522,8 +529,7 @@ select {
 }
 @keyframes breathe {
   to {
-    opacity: 0.3;
-
+    opacity: 0.45;
   }
 }
 @keyframes enter {
@@ -670,9 +676,7 @@ h1 {
     font-size: 0;
     gap: 0;
   }
-  form {
-    padding: 10px;
-  }
+
   :is(#folder, #folder2),
   select {
     max-width: 28%;
@@ -737,6 +741,7 @@ h1 {
   align-items: center;
   gap: 8px;
   min-height: 1.5em;
+  min-width: 8em;
   margin-top: 5px;
 }
 .delivery button {
@@ -772,7 +777,7 @@ h1 {
   border-radius: 50%;
 }
 #status2 {
-  height: 42px;
+  height: 32px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -1025,9 +1030,7 @@ nav .child:before {
   .row {
     gap: 2px;
   }
-  form {
-    padding: 11px;
-  }
+
   :is(#effort, #effort2, #model, #model2) {
     max-width: 32%;
     min-width: 0;
@@ -1306,8 +1309,8 @@ dialog.connections {
   font: 400 max(11px, calc(var(--ui-size) - 2px))/1.4 var(--ui-font);
 }
 .picker {
-  padding: 7px 6px;
-  font-size: max(12px, calc(var(--ui-size) - 1px));
+  padding: 6px 8px;
+  font-size: max(12px, var(--ui-size));
   font-weight: 500;
   gap: 5px;
   min-width: 0;
@@ -1494,4 +1497,113 @@ dialog.connections {
   .picker {
     max-width: 40%;
   }
+}
+
+/* Keep the right transcript mounted while browsing its thread list. */
+#second {
+  position: relative;
+}
+#threads {
+  color: var(--green);
+  padding: 6px;
+}
+#threads svg {
+  transform: rotate(180deg);
+}
+#threads[aria-expanded="true"] {
+  background: var(--selected);
+}
+#threads[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+#other,
+.threadLink span,
+#threadRows strong,
+#threadRows small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#threadIndex {
+  position: absolute;
+  inset: 60px 0 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  background: var(--paper);
+}
+#threadSearch {
+  padding: 10px 12px;
+}
+#threadRows {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+#threadRows h3 {
+  color: var(--dim);
+  font-size: 0.9em;
+  font-weight: 500;
+  margin: 16px 10px 6px;
+}
+#threadRows button {
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+}
+#threadRows button[aria-current="true"] {
+  background: var(--selected);
+}
+#threadRows button span {
+  min-width: 0;
+  flex: 1;
+}
+#threadRows strong,
+#threadRows small {
+  display: block;
+  font-weight: 450;
+}
+#threadRows small:not(.failure),
+#threadRows svg,
+.threadLink {
+  color: var(--dim);
+}
+#threadRows button > small,
+.threadLink small {
+  max-width: 38%;
+}
+.threadLink {
+  max-width: 100%;
+  padding: 7px 8px;
+  margin: 8px 0 14px;
+  text-align: left;
+}
+.threadLink small {
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.threadLink svg:last-child {
+  width: 13px;
+}
+
+form > .row {
+  margin-top: 5px;
+}
+:is(#effortButton, #effort2Button) {
+  color: var(--dim);
+}
+:is(#send, #send2):disabled {
+  background: var(--hover);
+  color: var(--dim);
+  opacity: 1;
+}
+:is(#attach, #attach2) {
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+}
+:is(#attach, #attach2) svg {
+  width: 20px;
+  height: 20px;
 }

@@ -11,9 +11,13 @@ const { chromium } = require("playwright-core"),
     await p.addInitScript(() => {
       window.calls = [];
       window.onsenCode = {
-        events(listener) { window.emit = listener; },
+        events(listener) {
+          window.emit = listener;
+        },
         send(payload) {
-          return new Promise((resolve, reject) => calls.push({ payload, resolve, reject }));
+          return new Promise((resolve, reject) =>
+            calls.push({ payload, resolve, reject }),
+          );
         },
         async discover(profile) {
           calls.push(profile);
@@ -85,20 +89,20 @@ const { chromium } = require("playwright-core"),
     await p.fill("textarea", "Next draft");
     await p.waitForFunction(() => calls.length === 3);
     await p.evaluate(() => {
-      const {payload, reject} = calls[2];
-      emit({id: payload.id, type: "reconnecting", value: payload.messageId});
+      const { payload, reject } = calls[2];
+      emit({ id: payload.id, type: "reconnecting", value: payload.messageId });
       reject(Error("Connection lost"));
     });
     await p.click(".delivery button");
     await p.waitForFunction(() => calls.length === 4);
     await p.evaluate(() => {
-      const {payload} = calls[2];
+      const { payload } = calls[2];
       if (JSON.stringify(payload) !== JSON.stringify(calls[3].payload))
         throw Error("Retry changed the payload");
-      const event = (type, value) => emit({id:payload.id, type, value});
+      const event = (type, value) => emit({ id: payload.id, type, value });
       event("ack", payload.messageId);
-      event("text", {id:"reply", text:"Streaming"});
-      event("end", {status:"completed"});
+      event("text", { id: "reply", text: "Streaming" });
+      event("end", { status: "completed" });
       event("reconnecting", payload.messageId);
       calls[3].reject(Error("Late disconnect"));
     });
@@ -107,7 +111,9 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("textarea"), "Next draft");
     assert.equal(await p.textContent(".delivery"), "Sent");
     assert.match(await p.textContent("#status"), /completed/);
-    console.log("Interrupted two-image retry, late disconnect and draft retention passed");
+    console.log(
+      "Interrupted two-image retry, late disconnect and draft retention passed",
+    );
     console.log(
       "Desktop bridge fixture passed profile selection, login hint, effort filtering and session lock",
     );

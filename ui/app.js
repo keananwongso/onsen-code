@@ -183,6 +183,7 @@ function label(path) {
   return path.split(/[\\/]/).pop() || path;
 }
 function list() {
+  renderThreads();
   const nav = $("nav"),
     ps = $("#projects");
   nav.replaceChildren();
@@ -332,6 +333,7 @@ function update(t, deferRail = false) {
         setTimeout(list, 0);
       });
   } else list();
+  if (t.link) t.link.querySelector("small").textContent = threadState(t);
   if (t.author) {
     const working = t.busy && !t.pending.size && t.status === "Working…";
     const progress = t.author.querySelector(".progress");
@@ -397,8 +399,11 @@ function statusFor(t, suffix, input) {
       ? "Delivery failed"
       : t.status;
   const state = el("span", "state", text);
-  input.placeholder = t.busy ? "Draft a follow-up…" :
-    t.author ? "Ask a follow-up…" : "What would you like to work on?";
+  input.placeholder = t.busy
+    ? "Draft a follow-up…"
+    : t.author
+      ? "Ask a follow-up…"
+      : "What would you like to work on?";
   state.title = text;
   line.append(
     state,
@@ -561,7 +566,9 @@ function efforts(value, suffix = "") {
       : values.includes("medium")
         ? "medium"
         : values[0] || "";
-  document.dispatchEvent(new CustomEvent("onsen-code-options", { detail: suffix }));
+  document.dispatchEvent(
+    new CustomEvent("onsen-code-options", { detail: suffix }),
+  );
 }
 $("#model").onchange = () => {
   current.model = $("#model").value;
@@ -870,19 +877,8 @@ const right = $("#second section"),
   divider = $("#divider");
 function secondStatus() {
   $("#second form").hidden = !!second.readonly;
-  if (
-    $("#other").dataset.key !==
-    threads.length + "-" + current.id + "-" + second.id + "-" + second.title
-  ) {
-    $("#other").dataset.key =
-      threads.length + "-" + current.id + "-" + second.id + "-" + second.title;
-    $("#other").replaceChildren(
-      ...threads
-        .filter((x) => x !== current)
-        .map((x) => new Option(x.title, x.id)),
-    );
-    $("#other").value = second.id;
-  }
+  $("#other").textContent = second.title;
+  $("#other").title = second.title;
   statusFor(second, "2", rightBox);
 }
 function rightControls() {
@@ -904,6 +900,11 @@ $("#model2").onchange = () => {
 $("#effort2").onchange = () => (second.effort = $("#effort2").value);
 rightBox.oninput = () => sendState(second, "2", rightBox);
 function pin(t) {
+  showThreads(false);
+  if (t && (t === current || t === second)) {
+    focusComposer(t);
+    return;
+  }
   if (second) {
     second.scroll = right.scrollTop;
     second.draft = rightBox.value;
@@ -912,14 +913,16 @@ function pin(t) {
   body.classList.toggle("split", !!t);
   $("#second").hidden = divider.hidden = !t;
   right.replaceChildren();
-  list();
   if (!t) {
+    threadSearch.value = "";
+    threadLimit = 60;
     $("#images2").replaceChildren();
     rightBox.value = "";
     update(current);
     return;
   }
   if (innerWidth < 1150) rail(true);
+  list();
   right.append(t.log);
   rightBox.value = t.draft;
   rightControls();
@@ -928,6 +931,7 @@ function pin(t) {
   $("#jump2").hidden = t.bottom;
   right.scrollTop = t.bottom ? right.scrollHeight : t.scroll;
   if (!t.readonly) rightBox.focus({ preventScroll: true });
+  else $("#threads").focus();
 }
 right.onscroll = () => {
   if (second)
@@ -942,7 +946,128 @@ $("#jump2").onclick = () => {
 new ResizeObserver(() => {
   if (second?.bottom) right.scrollTop = right.scrollHeight;
 }).observe(right);
-$("#other").onchange = (e) => pin(threads.find((x) => x.id === e.target.value));
+const threadIndex = $("#threadIndex"),
+  threadSearch = $("#threadSearch");
+let threadLimit = 60;
+function renderThreads() {
+  if (threadIndex.hidden) return;
+  const query = threadSearch.value.trim().toLowerCase();
+  const rows = $("#threadRows");
+  const focused = rows.contains(document.activeElement)
+    ? document.activeElement.dataset.thread
+    : null;
+  const groups = new Map(
+    ["Needs attention", "In progress", "This project", "Other projects"].map(
+      (name) => [name, []],
+    ),
+  );
+  for (const t of threads) {
+    if (
+      t === current ||
+      ![t.title, t.parent?.title, label(t.folder)].some((x) =>
+        x?.toLowerCase().includes(query),
+      )
+    )
+      continue;
+    const group =
+      t.pending.size || t.failed
+        ? "Needs attention"
+        : t.busy
+          ? "In progress"
+          : t.folder === current.folder
+            ? "This project"
+            : "Other projects";
+    groups.get(group).push(t);
+  }
+  const content = document.createDocumentFragment();
+  let count = 0;
+  for (const [name, items] of groups) {
+    if (!items.length) continue;
+    if (count < threadLimit)
+      content.append(el("h3", "", name + " · " + items.length));
+    for (const t of items.slice(0, Math.max(0, threadLimit - count))) {
+      const row = button(
+        "",
+        () => pin(t),
+        t.parent ? "git-branch" : "messages-square",
+      );
+      row.dataset.thread = t.id;
+      row.setAttribute("aria-current", String(t === second));
+      const copy = el("span");
+      copy.append(
+        el("strong", "", t.title),
+        el("small", "", t.parent?.title || label(t.folder)),
+      );
+      row.append(copy, el("small", t.failed ? "failure" : "", threadState(t)));
+      content.append(row);
+    }
+    count += items.length;
+  }
+  if (!count) content.append(el("p", "muted", "No matching threads"));
+  if (count > threadLimit)
+    content.append(
+      button("Show more", () => {
+        threadLimit += 60;
+        renderThreads();
+        threadSearch.focus();
+      }),
+    );
+  rows.replaceChildren(content);
+  if (focused)
+    (
+      Array.from(rows.children).find((b) => b.dataset.thread === focused) ||
+      threadSearch
+    ).focus({ preventScroll: true });
+}
+function showThreads(open) {
+  if (open === !threadIndex.hidden) return;
+  threadIndex.hidden = !open;
+  $("#threads").setAttribute("aria-expanded", String(open));
+  right.inert = $("#second footer").inert = open;
+  if (open) {
+    renderThreads();
+    threadSearch.focus();
+    threadSearch.select();
+  } else {
+    $("#threadRows").replaceChildren();
+    $("#threads").focus({ preventScroll: true });
+  }
+}
+$("#threads").onclick = () => showThreads(threadIndex.hidden);
+threadSearch.oninput = () => {
+  threadLimit = 60;
+  renderThreads();
+  $("#threadRows").scrollTop = 0;
+};
+threadSearch.onkeydown = (e) => {
+  if (e.isComposing) return;
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("#threadRows button")?.click();
+  }
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    $("#threadRows button")?.focus();
+  }
+};
+function threadState(t) {
+  return t.pending.size ? "Review" : t.failed ? "Retry" : t.status;
+}
+function linkChild(t) {
+  const link = button(
+    "",
+    () => {
+      if (mobile.matches) select(t);
+      else pin(t);
+    },
+    "git-branch",
+  );
+  link.className = "threadLink";
+  link.append(el("span", "", t.title), el("small", "", threadState(t)));
+  link.insertAdjacentHTML("beforeend", icon("chevron-right"));
+  t.link = link;
+  t.parent.log.append(link);
+}
 $("#split").onclick = () => {
   if (second) pin(null);
   else {
@@ -1168,13 +1293,29 @@ document.onkeydown = (e) => {
     review(false);
     return;
   }
+  if (
+    key === "escape" &&
+    second &&
+    !threadIndex.hidden &&
+    e.target.closest("#second")
+  ) {
+    showThreads(false);
+    return;
+  }
   if (key === "escape" && document.activeElement.closest("#second") && second) {
     if (second.busy) send(second, rightBox);
     else box.focus();
     return;
   }
-  if (e.altKey && key === "2" && second) rightBox.focus();
-  if (e.altKey && key === "1") box.focus();
+  if (e.altKey && e.code === "Digit2" && second) {
+    e.preventDefault();
+    showThreads(false);
+    if (!second.readonly) rightBox.focus();
+  }
+  if (e.altKey && e.code === "Digit1") {
+    e.preventDefault();
+    box.focus();
+  }
   if (key === "escape") {
     if (second && innerWidth < 1150 && !body.classList.contains("closed"))
       rail(true);
@@ -1228,6 +1369,7 @@ api?.events(({ id, type, value }) => {
       child.source = value.id;
       child.parent = t;
       child.readonly = true;
+      linkChild(child);
       user(child, value.prompt || value.title);
       child.output = answer(child);
     }
@@ -1329,6 +1471,7 @@ answer(
   t,
   "Search now shows a short hint when nothing matches. Clearing the input brings back recent searches, and screen readers announce the empty state.",
 );
+linkChild(child);
 t.files = fixture;
 card(t);
 answer(t, "Want me to run the search tests?");

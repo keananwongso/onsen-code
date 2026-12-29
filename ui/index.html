@@ -19,23 +19,26 @@
 <footer>
 <button id="jump" title="Jump to latest" data-i="arrow-down" hidden></button>
 <form>
-<div id="images"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads"><textarea aria-label="Message" placeholder="Ask a follow-up…" rows="1"></textarea>
+<div id="images"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads"><div class="inputLine"><button type="button" id="attach" title="Attach screenshots" data-i="plus"></button><textarea aria-label="Message" placeholder="Ask a follow-up…" rows="1"></textarea><button id="send" title="Send"></button></div>
 <div class="row">
-<button type="button" id="attach" title="Attach screenshots" data-i="plus"></button><button type="button" id="folder" data-i="folder-open"></button><span class="spacer"></span>
+<button type="button" id="folder" data-i="folder-open"></button><span class="spacer"></span>
 <select hidden id="model" aria-label="Model"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="modelButton"></button><select hidden id="effort" aria-label="Reasoning"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="effortButton"></button>
-<button id="send" title="Send"></button>
 </div></form>
 <div role="status" id="status"></div>
 </footer>
 </main>
-<div id="divider" role="separator" tabindex="0" aria-label="Resize panes" aria-orientation="vertical" hidden></div><main id="second" hidden><header><select aria-label="Second thread" id="other"></select><button data-i="x" title="Close split" id="unsplit"></button></header><section></section><footer>
+<div id="divider" role="separator" tabindex="0" aria-label="Resize panes" aria-orientation="vertical" hidden></div><main id="second" hidden><header><button id="threads" data-i="chevron-right" aria-expanded="false" aria-controls="threadIndex">Threads</button><strong id="other"></strong><button data-i="x" title="Close split" id="unsplit"></button></header>
+<div id="threadIndex" hidden>
+<input type="search" id="threadSearch" placeholder="Search threads or projects" aria-label="Search threads or projects">
+<div id="threadRows"></div>
+</div>
+<section></section><footer>
 <button id="jump2" title="Jump to latest" data-i="arrow-down" hidden></button>
 <form>
-<div id="images2"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads2"><textarea aria-label="Second message" placeholder="Ask a follow-up…" rows="1"></textarea>
+<div id="images2"></div><input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" id="uploads2"><div class="inputLine"><button type="button" id="attach2" title="Attach screenshots" data-i="plus"></button><textarea aria-label="Second message" placeholder="Ask a follow-up…" rows="1"></textarea><button id="send2" title="Send in second pane"></button></div>
 <div class="row">
-<button type="button" id="attach2" title="Attach screenshots" data-i="plus"></button><button type="button" id="folder2" disabled data-i="folder-open"></button><span class="spacer"></span>
+<button type="button" id="folder2" disabled data-i="folder-open"></button><span class="spacer"></span>
 <select hidden id="model2" aria-label="Second model"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="model2Button"></button><select hidden id="effort2" aria-label="Second reasoning"></select><button type="button" class="picker" aria-haspopup="menu" aria-expanded="false" id="effort2Button"></button>
-<button id="send2" title="Send in second pane"></button>
 </div></form>
 <div role="status" id="status2"></div>
 </footer></main><div id="drawer" inert><div id="pane"><header><strong>Changes</strong><button title="Close changes" id="close" data-i="x"></button></header><div id="patch"></div></div></div>
