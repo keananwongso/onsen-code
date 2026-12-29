@@ -274,9 +274,19 @@ class Harness {
         emit("resolved", key);
       }
     }
+    // T3 can give each assistant message its own node beneath the turn or agent.
+    const parents = new Map(
+      (p.nodes || [])
+        .filter((n) => n.runId === run.id && n.kind === "assistant_message")
+        .map((n) => [n.id, n.parentNodeId]),
+    );
+    const replies = p.messages.filter(
+      (m) => m.runId === run.id && m.role === "assistant",
+    );
+    const owner = (m) => parents.get(m.nodeId) ?? m.nodeId ?? run.rootNodeId;
     for (const a of p.subagents.filter((a) => a.runId === run.id)) {
-      const messages = p.messages
-        .filter((m) => m.nodeId === a.id && m.role === "assistant")
+      const messages = replies
+        .filter((m) => owner(m) === a.id)
         .map((m) => m.text);
       emit("child", {
         id: a.id,
@@ -287,12 +297,7 @@ class Harness {
         origin: a.origin,
       });
     }
-    for (const m of p.messages.filter(
-      (m) =>
-        m.runId === run.id &&
-        m.role === "assistant" &&
-        (!m.nodeId || m.nodeId === run.rootNodeId),
-    ))
+    for (const m of replies.filter((m) => owner(m) === run.rootNodeId))
       emit("text", { id: m.id, text: m.text });
     for (const item of p.turnItems.filter((i) => i.runId === run.id)) {
       if (s.seen.has(item.id)) continue;

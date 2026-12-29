@@ -59,7 +59,7 @@ Onsen Code reuses the complete [T3 Code 0.1.18 server](https://github.com/pingdo
 
 ## Verification
 
-The Chromium entry point passed the appearance, split view, delayed screenshot, retry and approval simulations. The signed-out T3 smoke test exercised an empty thread and two image uploads. A separate Codex test discovered a synthetic stdio tool without calling it. No authenticated inference was used.
+The Chromium entry point passed the appearance, split view, delayed screenshot, retry and approval simulations. The signed-out T3 smoke test exercised an empty thread and two image uploads. A separate Codex test discovered a synthetic stdio tool without calling it. Those automated checks do not require authenticated inference. A separate Apple Silicon packaged-app test verified a real ChatGPT-authenticated text reply, model discovery and draft retention. That run used a disposable workspace, test automation for folder selection and confirmation, and process-local Codex settings selecting OpenAI with MCP servers, apps, plugins and hooks disabled. Ordinary launches use the selected profile configuration.
 
 - With the demo running, `npm run appearance` covers palette, font and system mode changes, reload, keyboard focus and phone layout. `node bridge-test.cjs` supplies synthetic desktop IPC responses to test profile choice and model-specific effort filtering. `npm run mcp-test` uses an installed Codex CLI and a disposable configuration.
 
@@ -70,7 +70,7 @@ The Chromium entry point passed the appearance, split view, delayed screenshot, 
 - After setup, `npm run smoke` checks local T3 in a temporary signed-out profile with a separate project, creates an empty thread, replays its command and persists two sample images. No message is dispatched. It leaves a disposable onsen-code-smoke directory in the OS temporary directory.
 - Optional parity check with the upstream checkout beside the source under upstream/. Clone the official repo there, fetch the pinned commit and run `node parity.cjs`. This compares the image-only snapshot and thumbnail mapping with the original functions. Tests supply a simple text trimmer for the plain prompt.
 - The macOS arm64 development shell and packaged executable launched in local testing. The standalone browser demo passed over loopback. Finder launch on a clean Mac, Developer ID signing and notarization remain unverified.
-- **Other unverified paths** include authenticated inference, native subagent transcripts, provider approvals, recovery during an authenticated run, live diffs, MCP OAuth and remote MCP tool use.
+- **Other unverified paths** include sustained authenticated streaming, native subagent transcripts, provider approvals, recovery during an authenticated run, live diffs, MCP OAuth and remote MCP tool use.
 
 ## Licensing and integration references
 

@@ -228,3 +228,40 @@ test("no releases, offline and missing providers stay distinct", async () => {
   assert.equal(demo.length, 1);
   assert.equal(demo[0].status, "Up to date");
 });
+test("T3 message nodes route to their own parent turn or agent", async () => {
+  const events = [];
+  const h = new Harness((_, type, value) => events.push([type, value]));
+  const s = { id: "t", active: "m", seen: new Set() };
+  const p = {
+    runs: [
+      { id: "r", rootNodeId: "root", userMessageId: "m", status: "completed" },
+    ],
+    nodes: ["root", "child"].map((parentNodeId) => ({
+      id: parentNodeId + "-reply",
+      parentNodeId,
+      runId: "r",
+      kind: "assistant_message",
+    })),
+    messages: ["root-reply", "child-reply", "unknown"].map((nodeId) => ({
+      id: nodeId,
+      nodeId,
+      runId: "r",
+      role: "assistant",
+      text: nodeId,
+    })),
+    subagents: [{ id: "child", runId: "r" }],
+    turnItems: [],
+    runtimeRequests: [],
+    checkpoints: [],
+  };
+  await h.apply(s, p);
+  assert.deepEqual(
+    events.map(([type, data]) => [type, data.text]),
+    [
+      ["ack", undefined],
+      ["child", "child-reply"],
+      ["text", "root-reply"],
+      ["end", undefined],
+    ],
+  );
+});
