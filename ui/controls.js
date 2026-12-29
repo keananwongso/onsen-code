@@ -431,42 +431,162 @@ $("#connections").onclick = () => {
 
 if (api?.checkUpdates) {
   const trigger = $("#updates"),
-    preference = "onsen-code.check-updates";
+    preference = "onsen-code.check-updates",
+    channelKey = "onsen-code.update-channel";
   const names = { app: "Onsen Code", codex: "Codex CLI" };
   const panel = el("div", "updatePanel");
+  const channel = el("select");
+  channel.add(new Option("Stable", "stable"));
+  channel.add(new Option("Preview", "preview"));
+  const channelLabel = el("label", "", "Release channel");
+  channelLabel.append(channel);
   const results = el("div");
   results.setAttribute("role", "status");
-  const refresh = button("Check again", check, "refresh-cw");
-  const automatic = el("input");
-  automatic.type = "checkbox";
+  const refresh = button("Check again", () => check(), "refresh-cw");
+  const automatic = el("input"),
+    background = el("input");
+  automatic.type = background.type = "checkbox";
   const label = el("label");
   label.append(automatic, "Check on launch");
+  const downloadLabel = el("label");
+  downloadLabel.append(background, "Download on launch and install on quit");
+  downloadLabel.hidden = true;
+  const action = button("", applyUpdate);
+  action.className = "primary";
+  const status = el("div", "updateStatus");
+  status.setAttribute("role", "status");
+  const progress = el("progress");
+  progress.setAttribute("aria-label", "Downloading app update");
+  action.hidden = progress.hidden = true;
   const note = el(
     "p",
     "muted",
     api.demoOnly
       ? "Checks GitHub for app releases. This Intel build is demo only."
-      : "Checks GitHub and npm for public versions. Install updates manually. T3 is pinned to the app version.",
+      : "Checks GitHub for app releases and npm for Codex. Update Codex with your package manager.",
   );
-  panel.append(results, refresh, label, note);
-  let checked = false;
+  panel.append(
+    channelLabel,
+    results,
+    status,
+    progress,
+    action,
+    refresh,
+    label,
+    downloadLabel,
+    note,
+  );
+  let checked = false,
+    checking = false,
+    state = "idle",
+    appRow,
+    badge = "Check for updates";
   try {
-    automatic.checked = localStorage.getItem(preference) === "yes";
+    const stored = localStorage.getItem(preference);
+    automatic.checked = stored === "yes" || stored === "download";
+    background.checked = stored === "download";
+    if ((localStorage.getItem(channelKey) ?? (api.previewBuild ? "preview" : "stable")) === "preview")
+      channel.value = "preview";
   } catch {}
-  automatic.onchange = () => {
+  channel.onchange = () => {
     try {
-      localStorage.setItem(preference, automatic.checked ? "yes" : "no");
+      localStorage.setItem(channelKey, channel.value);
     } catch {
-      automatic.checked = !automatic.checked;
+      note.textContent = "Channel changed for this session only.";
+    }
+    check();
+  };
+  automatic.onchange = background.onchange = () => {
+    background.disabled = !automatic.checked;
+    if (!automatic.checked) background.checked = false;
+    try {
+      localStorage.setItem(
+        preference,
+        background.checked ? "download" : automatic.checked ? "yes" : "no",
+      );
+    } catch {
       note.textContent = "Could not save this preference.";
     }
   };
-  async function check() {
+  function showState(next) {
+    state = next;
+    const downloading = state === "downloading" || state === "saving",
+      ready = state === "ready";
+    channel.disabled = refresh.disabled = checking || downloading || ready;
+    progress.hidden = !downloading;
+    action.hidden =
+      checking ||
+      downloading ||
+      !(ready || appRow?.canDownload || appRow?.canSaveDmg);
+    action.textContent = ready
+      ? "Restart to update"
+      : appRow?.canDownload
+        ? "Download update"
+        : "Download DMG";
+    downloadLabel.hidden = !appRow?.supportsDownload;
+    background.disabled = !automatic.checked;
+    const messages = {
+      downloading:
+        "Downloading in the background. The update will install when you quit.",
+      ready:
+        "Update ready. Save your work and restart now, or install on next quit.",
+      saving: "Saving the disk image…",
+      saved: "Download complete. Open the DMG in Finder to install manually.",
+      error:
+        "Download failed. Try again or select Onsen Code to view releases on GitHub.",
+    };
+    status.textContent =
+      messages[state] ||
+      (appRow?.available &&
+        (appRow.canDownload
+          ? "The downloaded update will install when you quit."
+          : appRow.canSaveDmg
+            ? "Download the unsigned disk image and install manually."
+            : "Manual update required. Select Onsen Code to view releases on GitHub.")) ||
+      "";
+    const title = downloading
+      ? "Downloading update"
+      : ready
+        ? action.textContent
+        : badge;
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    trigger.classList.toggle(
+      "available",
+      downloading || ready || badge !== "Check for updates",
+    );
+  }
+  api.onUpdateState?.(showState);
+  async function applyUpdate() {
+    if (state === "ready") {
+      action.disabled = true;
+      try {
+        await api.restartUpdate();
+      } catch {
+        status.textContent = "Could not restart. Save your work and try again.";
+      } finally {
+        action.disabled = false;
+      }
+    } else if (appRow?.canDownload || appRow?.canSaveDmg) {
+      showState(appRow.canDownload ? "downloading" : "saving");
+      try {
+        if (appRow.canDownload) await api.downloadUpdate(channel.value);
+        else showState((await api.saveDmg(channel.value)) ? "saved" : "idle");
+      } catch {
+        showState("error");
+      }
+    }
+  }
+  async function check(launch = false) {
     if (refresh.disabled) return;
-    refresh.disabled = true;
+    checking = true;
+    appRow = null;
+    badge = "Check for updates";
+    showState("idle");
     results.textContent = "Checking for updates…";
     try {
-      const rows = await api.checkUpdates();
+      const rows = await api.checkUpdates(channel.value);
+      appRow = rows.find((row) => row.id === "app");
       results.replaceChildren();
       for (const row of rows) {
         const item = button("", async () => {
@@ -499,21 +619,21 @@ if (api?.checkUpdates) {
         results.append(item);
       }
       const available = rows.filter((r) => r.available);
-      const title =
+      badge =
         available.length === 2
           ? "Update this app and 1 provider"
           : available.length
             ? "Update " + names[available[0].id]
             : "Check for updates";
-      trigger.title = title;
-      trigger.setAttribute("aria-label", title);
-      trigger.classList.toggle("available", !!available.length);
       checked = true;
     } catch {
       results.textContent = "Updates unavailable. Try again.";
     } finally {
-      refresh.disabled = false;
+      checking = false;
+      showState(state === "idle" ? appRow?.updateState || "idle" : state);
     }
+    if (launch && background.checked && appRow?.canDownload && state === "idle")
+      applyUpdate();
   }
   function iconLink() {
     const arrow = el("span", "", "↗");
@@ -530,5 +650,5 @@ if (api?.checkUpdates) {
   trigger.hidden = false;
   trigger.onclick = () => showUpdates();
   api.onUpdates(() => showUpdates(true));
-  if (automatic.checked) check();
+  if (automatic.checked) check(true);
 }

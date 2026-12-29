@@ -13,6 +13,7 @@ for (const file of [
   "ui",
   "desktop.cjs",
   "updates.cjs",
+  "mac-updater.cjs",
   "preload.cjs",
   "runtime.cjs",
   "mcp.cjs",

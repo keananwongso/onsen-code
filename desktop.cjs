@@ -1,5 +1,6 @@
 const {
     app,
+    autoUpdater,
     BrowserWindow,
     ipcMain,
     dialog,
@@ -12,7 +13,7 @@ const {
 const { Harness } = require("./harness.cjs"),
   { environment, binary } = require("./runtime.cjs");
 const { checkUpdates, releasePage } = require("./updates.cjs");
-let updateCheck;
+const { createMacUpdater, fetchAsset } = require("./mac-updater.cjs");
 let win,
   host,
   connecting = false;
@@ -131,6 +132,7 @@ app.whenReady().then(() => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: app.getVersion().includes("-preview.") ? ["--onsen-preview"] : [],
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
@@ -152,15 +154,68 @@ app.whenReady().then(() => {
     host?.close();
     host = null;
   });
+  const updater = createMacUpdater({
+    app, autoUpdater,
+    onState: (state) => {
+      if (!win.isDestroyed()) win.webContents.send("update-state", state);
+    },
+  });
+  const pending = new Map();
+  const offers = new Map();
+  async function check(channel = "stable") {
+    if (!["stable", "preview"].includes(channel)) throw Error("Invalid channel");
+    if (!pending.has(channel)) {
+      offers.delete(channel);
+      const request = checkUpdates(
+        process.platform === "darwin" && process.arch === "x64",
+        undefined, undefined, channel,
+      ).finally(() => pending.delete(channel));
+      pending.set(channel, request);
+    }
+    const [[row, ...other], supportsDownload] = await Promise.all([
+      pending.get(channel), updater.supported(),
+    ]);
+    // Keep asset URLs and digests in main. IPC accepts only a channel.
+    const { asset, dmg, ...info } = row;
+    const canDownload = supportsDownload && !!asset;
+    const canSaveDmg = process.platform === "darwin" && !supportsDownload && !!dmg;
+    offers.set(channel, { ...info, asset, dmg, canDownload, canSaveDmg });
+    return [{
+      ...info, supportsDownload, canDownload, canSaveDmg, updateState: updater.state(),
+    }, ...other];
+  }
   for (const [channel, fn] of Object.entries({
     connect,
-    checkUpdates: () => {
-      updateCheck ??= checkUpdates(
-        process.platform === "darwin" && process.arch === "x64",
-      ).finally(() => {
-        updateCheck = null;
+    checkUpdates: check,
+    downloadUpdate: async (channel) => {
+      const offer = offers.get(channel);
+      if (!offer?.canDownload || !(await updater.download(offer.latest, offer.asset)))
+        throw Error("Update unavailable");
+    },
+    saveDmg: async (channel) => {
+      const offer = offers.get(channel);
+      if (!offer?.canSaveDmg) throw Error("No disk image available");
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+        title: "Save unsigned Onsen Code preview",
+        defaultPath: path.join(app.getPath("downloads"), path.basename(offer.dmg.url)),
+        filters: [{ name: "Disk image", extensions: ["dmg"] }],
       });
-      return updateCheck;
+      if (canceled) return false;
+      if (!filePath?.endsWith(".dmg")) throw Error("Choose a .dmg file");
+      await fetchAsset(offer.dmg, filePath);
+      shell.showItemInFolder(filePath);
+      return true;
+    },
+    restartUpdate: async () => {
+      if (updater.state() !== "ready") throw Error("No update ready");
+      const { response } = await dialog.showMessageBox(win, {
+        type: "question",
+        message: "Restart Onsen Code to install the update?",
+        detail: "Running tasks will stop and unsaved drafts will be lost. If you wait, the update installs on next quit.",
+        buttons: ["Restart to update", "Later"],
+        defaultId: 1, cancelId: 1,
+      });
+      if (response === 0) updater.restart();
     },
     openRelease: (id) => shell.openExternal(releasePage(id)),
     discover,

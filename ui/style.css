@@ -1656,8 +1656,28 @@ form > .row {
   align-items: center;
   gap: 8px;
   padding: 12px 8px;
+}
+.updatePanel label:not(:first-child) {
   border-top: 1px solid var(--line);
-  margin-top: 8px;
+}
+.updatePanel select {
+  margin-left: auto;
+  max-width: none;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+.updateStatus:not(:empty) {
+  margin: 8px 12px;
+  color: var(--dim);
+}
+.updatePanel progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--green);
+}
+#options .updatePanel .primary {
+  justify-content: center;
+  color: var(--action-text);
 }
 .updatePanel input {
   width: auto;

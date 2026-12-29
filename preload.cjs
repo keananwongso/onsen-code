@@ -5,6 +5,11 @@ const call =
     ipcRenderer.invoke(name, ...args);
 contextBridge.exposeInMainWorld("onsenCode", {
   demoOnly: process.platform === "darwin" && process.arch === "x64",
+  previewBuild: process.argv.includes("--onsen-preview"),
+  downloadUpdate: call("downloadUpdate"),
+  saveDmg: call("saveDmg"),
+  restartUpdate: call("restartUpdate"),
+  onUpdateState: (fn) => ipcRenderer.on("update-state", (_, state) => fn(state)),
   checkUpdates: call("checkUpdates"),
   openRelease: call("openRelease"),
   onUpdates: (fn) => ipcRenderer.on("show-updates", () => fn()),
