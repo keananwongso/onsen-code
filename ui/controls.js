@@ -651,3 +651,112 @@ if (api?.checkUpdates) {
   api.onUpdates(() => showUpdates(true));
   if (automatic.checked) check(true);
 }
+
+// Keep typing focus in the composer. A late project lookup cannot replace a newer menu.
+for (const input of [box, rightBox]) {
+  const suffix = input === box ? "" : "2";
+  const owner = () => suffix ? second : current;
+  const menu = el("div", "popover suggestions");
+  menu.id = "suggestions" + suffix;
+  menu.hidden = true;
+  menu.setAttribute("role", "listbox");
+  input.setAttribute("aria-controls", menu.id);
+  input.setAttribute("aria-autocomplete", "list");
+  input.closest("footer").append(menu);
+  let revision = 0, selected = 0, timer, rows = [];
+  function close() {
+    revision++;
+    clearTimeout(timer);
+    input.removeAttribute("aria-activedescendant");
+    menu.hidden = true;
+    rows = [];
+  }
+  function highlight(index) {
+    selected = index;
+    rows.forEach((row, i) => row.setAttribute("aria-selected", String(i === index)));
+    input.setAttribute("aria-activedescendant", rows[index].id);
+    rows[index].scrollIntoView({ block: "nearest" });
+  }
+  function suggest() {
+    close();
+    const t = owner(), end = input.selectionStart;
+    if (!t || input.selectionEnd !== end || document.activeElement !== input) return;
+    const text = input.value;
+    const match = /(?:^|\s)(@[^\s@]*$)|^(\/[a-z-]*)$/i.exec(text.slice(0, end));
+    if (!match) return;
+    const token = match[1] || match[2], query = token.slice(1);
+    const start = end - token.length, request = revision;
+    function valid() {
+      return request === revision && owner() === t && text === input.value && input.selectionStart === end;
+    }
+    function render(items, empty) {
+      if (!valid()) return;
+      menu.hidden = false;
+      menu.replaceChildren(el("div", "menuHeader", match[1] ? "Project files" : "Commands"));
+      rows = items.map(([label, action], i) => {
+        const row = button(label, () => {
+          if (!valid()) return;
+          close();
+          const path = /\s/.test(label) ? JSON.stringify(label) : label;
+          input.setRangeText(action ? "" : "@" + path + " ", start, end, "end");
+          input.dispatchEvent(new Event("input"));
+          action?.();
+        }, match[1] ? "file-code" : "chevron-right");
+        row.id = menu.id + "-" + i;
+        row.setAttribute("role", "option");
+        row.tabIndex = -1;
+        row.onmousedown = (e) => e.preventDefault();
+        return row;
+      });
+      if (!rows.length) menu.append(el("div", "menuHeader muted", empty));
+      else {
+        menu.append(...rows);
+        highlight(0);
+      }
+    }
+    if (match[2]) {
+      const commands = [
+        ["/new", () => suffix ? pin(thread(t.folder)) : fresh(t.folder)],
+        ["/search", () => $("#search").click()],
+        ["/model", () => openPicker("model", suffix)],
+        ["/effort", () => openPicker("effort", suffix)],
+        ["/split", () => $("#split").click()],
+        ["/settings", showAppearance],
+        ["/mcp", () => $("#connections").click()],
+      ];
+      if (live) commands.push(["/approvals", () => $("#status" + suffix + " .approvals").click()]);
+      if (t.busy) commands.unshift(["/stop", () => send(t, input)]);
+      const found = commands.filter(([name]) => name.startsWith(token.toLowerCase()));
+      if (found.length) render(found);
+      return;
+    }
+    render([], "Searching…");
+    timer = setTimeout(async () => {
+      try {
+        const files = live ? await api.files(t.folder, query)
+          : fixture.map(([path]) => path).filter((path) => path.toLowerCase().includes(query.toLowerCase()));
+        render(files.map((path) => [path]), "No matching files");
+      } catch {
+        render([], "File search unavailable");
+      }
+    }, 65);
+  }
+  input.addEventListener("input", (e) => e.isComposing ? close() : suggest());
+  input.addEventListener("blur", close);
+  input.addEventListener("click", suggest);
+  input.addEventListener("keydown", (e) => {
+    if (menu.hidden || e.isComposing) return;
+    if (e.key === "Escape") close();
+    else if (rows.length && ["ArrowUp", "ArrowDown"].includes(e.key))
+      highlight((selected + (e.key === "ArrowUp" ? -1 : 1) + rows.length) % rows.length);
+    else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+      if (rows.length) rows[selected].click();
+      else if (e.key === "Tab") { close(); return; }
+    } else {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) close();
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+}

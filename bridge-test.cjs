@@ -46,6 +46,9 @@ const { chromium } = require("playwright-core"),
             calls.push({ payload, resolve, reject }),
           );
         },
+        async files(folder, query) {
+          return folder === "/tmp/sample" && query === "pon" ? ["pond.txt", "pond notes.md"] : [];
+        },
         async discover(profile) {
           calls.push(profile);
           return [
@@ -138,6 +141,22 @@ const { chromium } = require("playwright-core"),
     await p.click("#connections");
     assert(await p.locator("dialog select").isDisabled());
     await p.keyboard.press("Escape");
+    await p.fill("textarea", "/approv");
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("dialog[open]");
+    assert.match(await p.innerText("dialog"), /No pending/);
+    await p.keyboard.press("Escape");
+    await p.click("#split");
+    await p.fill("#second textarea", "Read @pon");
+    await p.waitForSelector("#suggestions2 [role=option]");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Tab");
+    assert.equal(await p.inputValue("#second textarea"), 'Read @"pond notes.md" ');
+    await p.fill("#second textarea", "/model");
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#choices button");
+    await p.keyboard.press("Escape");
+    await p.click("#unsplit");
     await p.setInputFiles("#uploads", ["shots/thread.png", "shots/review.png"]);
     await p.fill("textarea", "First");
     await p.keyboard.press("Enter");
@@ -157,10 +176,37 @@ const { chromium } = require("playwright-core"),
       const event = (type, value) => emit({ id: payload.id, type, value });
       event("ack", payload.messageId);
       event("text", { id: "reply", text: "Streaming" });
+      event("text", { id: "reply", text: "## Summary\n- **Files** and `code`\n- <img src=x onerror=alert(1)> ![x](https://example.com)" });
+      event("tool", {id:"tool1",title:"Project search",info:"Sample",status:"running"});
+      event("phase", "Project search");
+    });
+    assert.equal(await p.textContent(".phase"), "Project search");
+    assert.equal(await p.locator(".answer h2, .answer strong, .answer code").count(), 3);
+    assert.equal(await p.locator(".answer img").count(), 0);
+    assert(await p.locator(".progress").evaluate(e => e.getAnimations({subtree:true}).length > 0));
+    await p.emulateMedia({reducedMotion:"reduce"});
+    assert.equal(await p.locator(".progress").evaluate(e => e.getAnimations({subtree:true}).length), 0);
+    await p.evaluate(() => {
+      const {payload} = calls[2];
+      const event = (type, value) => emit({ id: payload.id, type, value });
+      event("tool", {id:"tool1",title:"Project search",info:"Sample",status:"completed"});
+      event("approval", {key:"permission",detail:"Test request",canApprove:false});
+    });
+    await p.click("#status .approvals");
+    assert.equal(await p.locator(".permission:focus").count(), 1);
+    assert(!(await p.isVisible(".permission .primary")));
+    assert.equal(await p.locator(".progress").count(), 0);
+    await p.evaluate(() => {
+      const {payload} = calls[2];
+      const event = (type, value) => emit({ id: payload.id, type, value });
+      event("resolved", "permission");
       event("end", { status: "completed" });
       event("reconnecting", payload.messageId);
       calls[3].reject(Error("Late disconnect"));
     });
+    assert.equal(await p.locator(".progress, .permission").count(), 0);
+    assert.equal(await p.locator(".activity").count(), 1);
+    assert.equal(await p.textContent(".activity small"), "completed");
     assert.equal(await p.locator("[data-id]").count(), 1);
     assert.equal(await p.locator(".photos img").count(), 2);
     assert.equal(await p.inputValue("textarea"), "Next draft");
