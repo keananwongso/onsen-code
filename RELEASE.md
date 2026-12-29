@@ -1,4 +1,4 @@
-# Onsen Code 0.2.0 · personal preview
+# Onsen Code 0.2.1-preview.1 · Apple Silicon
 
 ## Run on a Mac
 
@@ -13,15 +13,19 @@ npm start
 
 Quit the app before packaging. Run `npm run mac:arm64` on Apple Silicon or `npm run mac:intel` for the Intel demo. `npm run mac` selects the Node architecture. Output is in dist/ as an `Onsen Code.app` directory under `Onsen Code-darwin-ARCH` and an unsigned ZIP. On Intel the pinned T3 0.1.18 npm launcher lists no darwin-x64 runtime, so the Intel package disables backend controls. Use a native arm64 shell and Node on Apple Silicon. No universal binary is included.
 
-The packaging scripts produce unsigned development builds. The arm64 app executable launched on a development Mac. Run `python3 verify-mac.py arm64` after packaging to check the archive, icon, product name and embedded source. Finder launch on a clean computer, Developer ID signing and notarization remain unverified. Gatekeeper may block them. If blocked, use the source instructions above. Keep macOS protections enabled. A distributable release still needs a Mac build, Developer ID, hardened runtime, notarization and testing. [Electron signing guide](https://www.electronjs.org/docs/latest/tutorial/code-signing).
+On Apple Silicon, run `python3 verify-mac.py arm64` after packaging. With [uv](https://docs.astral.sh/uv/) and ImageMagick installed, run `npm run dmg` to wrap that build in a Finder disk image. The app and Applications shortcut appear side by side. Open the DMG, drag Onsen Code into Applications and eject the disk image.
+
+The preview is unsigned and unnotarized. Gatekeeper may block launch. Keep protections enabled and use the source instructions above if blocked. The app has launched on a development Mac. A clean Mac install remains unverified.
 
 ## Checking for updates
 
-Use **Onsen Code → Check for Updates…** on macOS or the circled arrow at the bottom of the desktop sidebar. The amber dot indicates a newer stable version. Select a row to open the official GitHub releases page. Quit the app after saving your work before replacing it manually. Onsen does not download or run installers.
+Choose **Onsen Code → Check for Updates…** or the sidebar arrow. Preview builds default to **Preview**, which checks the 100 most recent GitHub releases for newer previews and stable versions. **Stable** checks GitHub’s latest stable release. A push to main alone never triggers an update. Enable **Check on launch** to check each time the app opens. Checks send no prompts, project files or credentials.
 
-Checks read the latest public GitHub release for this repository. A commit on main does not count as a release. Use stable tags such as `v0.2.1`. Until a release exists, the app shows “No public release found”. On supported builds, Onsen also runs `codex --version` on its own PATH and compares it locally with the public npm version of `@openai/codex`. Update the matching installation using its original package manager. Terminal and desktop launches can resolve different installations. T3 stays pinned to the app.
+When a newer unsigned preview is available, choose **Download DMG** and save it under a new filename. Onsen verifies its size and SHA-256 against GitHub release metadata and reveals the file in Finder. Save work, quit Onsen Code and install manually. A matching digest verifies file integrity. It cannot authenticate the publisher independently of GitHub.
 
-**Check on launch** is off by default and saved on this device. Checks do not include prompts, project data or credentials. Signing, notarization and a trusted distribution workflow are still needed before automatic installation.
+Only Developer ID signed Mac builds can stage updates through Electron and Squirrel.Mac. This requires a matching signed ZIP named `onsen-code-VERSION-mac-arm64.zip` or `onsen-code-VERSION-mac-x64.zip` on tag `vVERSION`. The packaging scripts currently produce unsigned files only. Sign, notarize and test with two signed builds before distributing automatic updates. Never rename an unsigned ZIP to enable installation.
+
+On supported builds, **Download update** stages a verified update for installation on next quit. **Restart to update** asks for confirmation. Background download on launch requires separate opt-in. Codex CLI checks compare the local version with npm. Update Codex through its original package manager. T3 stays pinned to the app.
 
 ## Local Codex and MCP
 
