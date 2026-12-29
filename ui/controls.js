@@ -428,3 +428,107 @@ $("#connections").onclick = () => {
     "Use codex mcp add to register a server. For OAuth, replace SERVER with its name, complete authorization in the browser, then recheck. Restart Onsen Code after configuration changes.",
   );
 };
+
+if (api?.checkUpdates) {
+  const trigger = $("#updates"),
+    preference = "onsen-code.check-updates";
+  const names = { app: "Onsen Code", codex: "Codex CLI" };
+  const panel = el("div", "updatePanel");
+  const results = el("div");
+  results.setAttribute("role", "status");
+  const refresh = button("Check again", check, "refresh-cw");
+  const automatic = el("input");
+  automatic.type = "checkbox";
+  const label = el("label");
+  label.append(automatic, "Check on launch");
+  const note = el(
+    "p",
+    "muted",
+    api.demoOnly
+      ? "Checks GitHub for app releases. This Intel build is demo only."
+      : "Checks GitHub and npm for public versions. Install updates manually. T3 is pinned to the app version.",
+  );
+  panel.append(results, refresh, label, note);
+  let checked = false;
+  try {
+    automatic.checked = localStorage.getItem(preference) === "yes";
+  } catch {}
+  automatic.onchange = () => {
+    try {
+      localStorage.setItem(preference, automatic.checked ? "yes" : "no");
+    } catch {
+      automatic.checked = !automatic.checked;
+      note.textContent = "Could not save this preference.";
+    }
+  };
+  async function check() {
+    if (refresh.disabled) return;
+    refresh.disabled = true;
+    results.textContent = "Checking for updates…";
+    try {
+      const rows = await api.checkUpdates();
+      results.replaceChildren();
+      for (const row of rows) {
+        const item = button("", async () => {
+          try {
+            await api.openRelease(row.id);
+          } catch {
+            note.textContent = "Could not open the release page.";
+          }
+        });
+        const copy = el("span");
+        copy.append(
+          el("strong", "", names[row.id]),
+          el(
+            "small",
+            "",
+            [
+              row.installed || "Unknown",
+              row.latest && row.latest !== row.installed
+                ? "Latest " + row.latest
+                : "",
+              row.status,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+        item.append(copy, el("span", "spacer"), iconLink());
+        item.title = "View " + names[row.id] + " releases on GitHub";
+        item.classList.toggle("available", !!row.available);
+        results.append(item);
+      }
+      const available = rows.filter((r) => r.available);
+      const title =
+        available.length === 2
+          ? "Update this app and 1 provider"
+          : available.length
+            ? "Update " + names[available[0].id]
+            : "Check for updates";
+      trigger.title = title;
+      trigger.setAttribute("aria-label", title);
+      trigger.classList.toggle("available", !!available.length);
+      checked = true;
+    } catch {
+      results.textContent = "Updates unavailable. Try again.";
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  function iconLink() {
+    const arrow = el("span", "", "↗");
+    arrow.setAttribute("aria-hidden", "true");
+    return arrow;
+  }
+  function showUpdates(force = false) {
+    if (modal.open && !panel.isConnected) return;
+    dismissPicker();
+    if (!modal.open) dialog("Updates");
+    opts.append(panel);
+    if (force || !checked) check();
+  }
+  trigger.hidden = false;
+  trigger.onclick = () => showUpdates();
+  api.onUpdates(() => showUpdates(true));
+  if (automatic.checked) check();
+}

@@ -5,6 +5,9 @@ const call =
     ipcRenderer.invoke(name, ...args);
 contextBridge.exposeInMainWorld("onsenCode", {
   demoOnly: process.platform === "darwin" && process.arch === "x64",
+  checkUpdates: call("checkUpdates"),
+  openRelease: call("openRelease"),
+  onUpdates: (fn) => ipcRenderer.on("show-updates", () => fn()),
   connect: call("connect"),
   discover: call("discover"),
   install: call("install"),

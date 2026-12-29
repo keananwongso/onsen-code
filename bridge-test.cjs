@@ -10,7 +10,33 @@ const { chromium } = require("playwright-core"),
     p.setDefaultTimeout(8000);
     await p.addInitScript(() => {
       window.calls = [];
+      window.updateChecks = 0;
       window.onsenCode = {
+        onUpdates(fn) {
+          window.menuCheck = fn;
+        },
+        async checkUpdates() {
+          window.updateChecks++;
+          return [
+            {
+              id: "app",
+              installed: "0.2.0",
+              latest: "0.3.0",
+              status: "Update available",
+              available: true,
+            },
+            {
+              id: "codex",
+              installed: "0.1.0",
+              latest: "0.2.0",
+              status: "Update available",
+              available: true,
+            },
+          ];
+        },
+        async openRelease(id) {
+          window.opened = id;
+        },
         events(listener) {
           window.emit = listener;
         },
@@ -57,6 +83,25 @@ const { chromium } = require("playwright-core"),
       };
     });
     await p.goto("http://127.0.0.1:4385/");
+    assert.equal(await p.evaluate(() => updateChecks), 0);
+    await p.click("#updates");
+    await p.waitForSelector("#updates.available");
+    assert.equal(
+      await p.getAttribute("#updates", "title"),
+      "Update this app and 1 provider",
+    );
+    await p.click(".updatePanel button.available:first-child");
+    assert.equal(await p.evaluate(() => window.opened), "app");
+    await p.check(".updatePanel input");
+    await p.reload();
+    await p.waitForSelector("#updates.available");
+    assert.equal(await p.evaluate(() => updateChecks), 1);
+    await p.evaluate(() => window.menuCheck());
+    assert.equal(await p.evaluate(() => updateChecks), 2);
+    await p.keyboard.press("Escape");
+    console.log(
+      "Update badge, manual checks, opt-in reload and release routing passed",
+    );
     await p.click("#connections");
     await p.selectOption("dialog select", "standard");
     await p.getByText("Check servers", { exact: true }).click();

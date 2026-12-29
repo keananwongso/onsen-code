@@ -12,6 +12,7 @@ await mkdir(out, { recursive: true });
 for (const file of [
   "ui",
   "desktop.cjs",
+  "updates.cjs",
   "preload.cjs",
   "runtime.cjs",
   "mcp.cjs",

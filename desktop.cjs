@@ -1,8 +1,18 @@
-const { app, BrowserWindow, ipcMain, dialog } = require("electron"),
+const {
+    app,
+    BrowserWindow,
+    ipcMain,
+    dialog,
+    Menu,
+    MenuItem,
+    shell,
+  } = require("electron"),
   path = require("node:path"),
   fs = require("node:fs");
 const { Harness } = require("./harness.cjs"),
   { environment, binary } = require("./runtime.cjs");
+const { checkUpdates, releasePage } = require("./updates.cjs");
+let updateCheck;
 let win,
   host,
   connecting = false;
@@ -144,6 +154,15 @@ app.whenReady().then(() => {
   });
   for (const [channel, fn] of Object.entries({
     connect,
+    checkUpdates: () => {
+      updateCheck ??= checkUpdates(
+        process.platform === "darwin" && process.arch === "x64",
+      ).finally(() => {
+        updateCheck = null;
+      });
+      return updateCheck;
+    },
+    openRelease: (id) => shell.openExternal(releasePage(id)),
     discover,
     install,
     pick: async () => {
@@ -162,6 +181,17 @@ app.whenReady().then(() => {
         throw Error("Unknown sender");
       return fn(...args);
     });
+  }
+  if (process.platform === "darwin") {
+    const menu = Menu.getApplicationMenu();
+    menu.items[0].submenu.insert(
+      1,
+      new MenuItem({
+        label: "Check for Updates…",
+        click: () => win.webContents.send("show-updates"),
+      }),
+    );
+    Menu.setApplicationMenu(menu);
   }
   win.once("ready-to-show", () => win.show());
   win.loadFile("ui/index.html");

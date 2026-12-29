@@ -177,3 +177,54 @@ test("expired approval cannot be accepted after a later projection", async () =>
   assert(events.some((e) => e[1] === "resolved" && e[2] === key));
   await assert.rejects(() => h.decide(key, true));
 });
+
+const { checkUpdates, releasePage, newer } = require("./updates.cjs");
+test("only newer stable releases produce notifications", async () => {
+  assert(newer("v0.10.0", "0.9.9"));
+  for (const v of ["0.10.0", "0.9.99", "1.0.0-beta.1", "latest", null])
+    assert(!newer(v, "0.10.0"));
+  const rows = await checkUpdates(
+    false,
+    async (url) =>
+      Response.json(
+        url.includes("github") ? { tag_name: "v9.0.0" } : { version: "1.10.0" },
+      ),
+    async () => "1.9.0",
+  );
+  assert.deepEqual(
+    rows.map((r) => r.available),
+    [true, true],
+  );
+  assert.throws(() => releasePage("https://example.com"));
+  assert.throws(() => releasePage("__proto__"));
+  assert.equal(
+    releasePage("app"),
+    "https://github.com/keananwongso/onsen-code/releases",
+  );
+});
+test("no releases, offline and missing providers stay distinct", async () => {
+  const rows = await checkUpdates(
+    false,
+    async (url) => {
+      if (url.includes("github")) return new Response(null, { status: 404 });
+      throw Error("offline");
+    },
+    async () => "1.0.0",
+  );
+  assert.match(rows[0].status, /No public/);
+  assert.match(rows[1].status, /failed/);
+  const missing = await checkUpdates(
+    false,
+    async () => Response.json({ version: "1.0.0" }),
+    async () => {
+      throw Error("missing");
+    },
+  );
+  assert.equal(missing[1].available, false);
+  assert.match(missing[1].status, /unavailable/);
+  const demo = await checkUpdates(true, async () =>
+    Response.json({ tag_name: "v0.2.0" }),
+  );
+  assert.equal(demo.length, 1);
+  assert.equal(demo[0].status, "Up to date");
+});

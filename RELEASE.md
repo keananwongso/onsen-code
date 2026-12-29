@@ -15,6 +15,14 @@ Quit the app before packaging. Run `npm run mac:arm64` on Apple Silicon or `npm 
 
 The packaging scripts produce unsigned development builds. The arm64 app executable launched on a development Mac. Run `python3 verify-mac.py arm64` after packaging to check the archive, icon, product name and embedded source. Finder launch on a clean computer, Developer ID signing and notarization remain unverified. Gatekeeper may block them. If blocked, use the source instructions above. Keep macOS protections enabled. A distributable release still needs a Mac build, Developer ID, hardened runtime, notarization and testing. [Electron signing guide](https://www.electronjs.org/docs/latest/tutorial/code-signing).
 
+## Checking for updates
+
+Use **Onsen Code → Check for Updates…** on macOS or the circled arrow at the bottom of the desktop sidebar. The amber dot indicates a newer stable version. Select a row to open the official GitHub releases page. Quit the app after saving your work before replacing it manually. Onsen does not download or run installers.
+
+Checks read the latest public GitHub release for this repository. A commit on main does not count as a release. Use stable tags such as `v0.2.1`. Until a release exists, the app shows “No public release found”. On supported builds, Onsen also runs `codex --version` on its own PATH and compares it locally with the public npm version of `@openai/codex`. Update the matching installation using its original package manager. Terminal and desktop launches can resolve different installations. T3 stays pinned to the app.
+
+**Check on launch** is off by default and saved on this device. Checks do not include prompts, project data or credentials. Signing, notarization and a trusted distribution workflow are still needed before automatic installation.
+
 ## Local Codex and MCP
 
 Use the official Codex CLI on PATH. Finder launches also check /opt/homebrew/bin and /usr/local/bin. If using a shell-managed Node installation, launch with npm start from Terminal. Choose **Demo mode → Install or verify T3** or run `npm run setup` from source. The pinned launcher downloads and checks T3 on first installation. Subsequent UI checks test file presence. T3 and Codex are external dependencies for live use.

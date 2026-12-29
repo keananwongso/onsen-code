@@ -34,6 +34,8 @@ Run `npm run demo` and open http://127.0.0.1:4385 in a browser. This loopback pr
 
 ## Desktop and optional live mode
 
+Use the circled arrow in the desktop sidebar to [check for app and Codex CLI updates](RELEASE.md#checking-for-updates). Launch checks are optional.
+
 Use a trusted personal machine with Node 24, npm, Git and the official Codex CLI on PATH. The source distribution includes no signed installer. Use this client locally for personal work.
 
 1. Run `npm ci` then `npm start` for the desktop demo. Electron may download its runtime on first launch.

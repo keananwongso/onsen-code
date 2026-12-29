@@ -28,6 +28,16 @@ const { _electron } = require("playwright-core"),
       ]),
     );
     if (await page.isVisible("#show")) await page.click("#show");
+    assert(await page.isVisible("#updates"));
+    if (process.platform === "darwin") {
+      assert(
+        await app.evaluate(({ Menu }) =>
+          Menu.getApplicationMenu().items[0].submenu.items.some(
+            (item) => item.label === "Check for Updates…",
+          ),
+        ),
+      );
+    }
     await page.click("#account");
     assert.equal(await page.getByText("Connect local Codex").count(), 1);
     await page.keyboard.press("Escape");
