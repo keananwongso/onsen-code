@@ -7,8 +7,8 @@
 <p align="center">Work with Codex in one pane and follow a subagent in the other.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/keananwongso/onsen-code/releases/download/v0.2.0-preview.1/onsen-code-0.2.0-mac-arm64-unsigned.zip">↓ Download for Mac</a></strong>
-  · <a href="https://github.com/keananwongso/onsen-code/releases/tag/v0.2.0-preview.1">Release notes</a>
+  <strong><a href="https://github.com/keananwongso/onsen-code/releases/download/v0.2.1-preview.1/onsen-code-0.2.1-preview.1-mac-arm64-unsigned.dmg">↓ Download for Mac</a></strong>
+  · <a href="https://github.com/keananwongso/onsen-code/releases/tag/v0.2.1-preview.1">Release notes</a>
   · <a href="#quick-start">Run from source</a>
 </p>
 
@@ -18,7 +18,7 @@
 
 ## Quick start
 
-**Mac preview** — Unzip the download and open Onsen Code.app. If macOS blocks it, keep protections enabled and run from source below. The demo needs no account. [Connect local Codex](https://github.com/keananwongso/onsen-code/blob/v0.2.0-preview.1/RELEASE.md#local-codex-and-mcp) for live sessions.
+**Mac preview** — Open the DMG, drag Onsen Code into Applications and eject the disk image. Launch Onsen Code from Applications. If macOS blocks it, keep protections enabled and run from source below. The demo needs no account. [Connect local Codex](https://github.com/keananwongso/onsen-code/blob/v0.2.1-preview.1/RELEASE.md#local-codex-and-mcp) for live sessions.
 
 **From source** — Install Node.js 24 and Git. From a terminal run
 
@@ -48,7 +48,7 @@ Run `npm run demo` and open http://127.0.0.1:4385 in a browser. This loopback pr
 
 ## Desktop and optional live mode
 
-Use the circled arrow in the desktop sidebar to [check for app and Codex CLI updates](RELEASE.md#checking-for-updates). Launch checks are optional.
+Use the circled arrow in the desktop sidebar to [check for app and Codex CLI updates](RELEASE.md#checking-for-updates). Preview builds check for both stable and preview releases. Enable **Check on launch** for notifications. Choose **Download DMG** to save a verified disk image, then quit and replace the app manually.
 
 Use a trusted personal machine with Node 24, npm, Git and the official Codex CLI on PATH. The source distribution includes no signed installer. Use this client locally for personal work.
 
