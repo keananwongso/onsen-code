@@ -48,7 +48,7 @@ Run `npm run demo` and open http://127.0.0.1:4385 in a browser. This loopback pr
 
 ## Desktop and optional live mode
 
-Use the circled arrow in the desktop sidebar to [check for app and Codex CLI updates](RELEASE.md#checking-for-updates). Preview builds check for both stable and preview releases. Enable **Check on launch** for notifications. Choose **Download DMG** to save a verified disk image, then quit and replace the app manually.
+Use the circled arrow in the desktop sidebar to [check for Onsen, Codex CLI and T3 releases](RELEASE.md#checking-for-updates). Preview builds check for both stable and preview releases. Enable **Check on launch** for notifications. Choose **Download DMG** to save a verified disk image, then quit and replace the app manually.
 
 Use a trusted personal machine with Node 24, npm, Git and the official Codex CLI on PATH. The source distribution includes no signed installer. Use this client locally for personal work.
 
@@ -63,7 +63,7 @@ On live sends, project context, messages and screenshots may reach OpenAI. T3 st
 
 ## How it works
 
-Onsen Code reuses the complete [T3 Code 0.1.18 server](https://github.com/pingdotgg/t3code) through its local API. A thin custom client keeps streaming and composer state independent in each pane. The server owns provider sessions, the Codex app-server protocol, tool execution, receipts, storage, checkpoints and approvals. The optional source checkout used for analysis is pinned to 128d78c17b4f1de84840153d6060acbb12ff6e4c. There is no dependency on a modified T3 checkout.
+Onsen Code reuses the complete [T3 Code server](https://github.com/pingdotgg/t3code) through its local API. Dependabot checks the official `t3` npm package each weekday and proposes version and lockfile changes for review. After a compatible update lands, run `npm ci` and `npm run setup` to fetch the matching server. A thin custom client keeps streaming and composer state independent in each pane. The server owns provider sessions, the Codex app-server protocol, tool execution, receipts, storage, checkpoints and approvals. The optional source checkout used for analysis is pinned to 128d78c17b4f1de84840153d6060acbb12ff6e4c. There is no dependency on a modified T3 checkout.
 
 - **desktop.cjs, preload.cjs, runtime.cjs** provide sandboxed Electron, a native folder picker, a narrow IPC bridge, consent and environment filtering. The browser demo has no bridge.
 - **t3.cjs** spawns the T3 binary on a random loopback port. It supplies a temporary bootstrap envelope on fd 3, verifies the desktop readiness proof, exchanges a local session cookie in the main process and obtains a ticket for the protocol-v2 Effect RPC socket. No cookie or model credential is given to the renderer.

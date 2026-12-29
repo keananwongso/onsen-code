@@ -7,6 +7,7 @@ const appRepo = "keananwongso/onsen-code";
 const pages = {
   app: `https://github.com/${appRepo}/releases`,
   codex: "https://github.com/openai/codex/releases/latest",
+  t3: "https://github.com/pingdotgg/t3code/releases/latest",
 };
 
 function releasePage(key) {
@@ -135,7 +136,7 @@ async function checkUpdates(
         status: !installed
           ? "Local version unavailable"
           : available
-            ? "Update available"
+            ? id === "t3" ? "New upstream release · updates with Onsen" : "Update available"
             : "Up to date",
       };
     } catch {
@@ -157,6 +158,7 @@ async function checkUpdates(
         version,
         "https://registry.npmjs.org/@openai%2fcodex/latest",
       ),
+      check("t3", pkg.dependencies.t3, "https://registry.npmjs.org/t3/latest"),
     );
   }
   return Promise.all(checks);

@@ -25,7 +25,7 @@ When a newer unsigned preview is available, choose **Download DMG** and save it 
 
 Only Developer ID signed Mac builds can stage updates through Electron and Squirrel.Mac. This requires a matching signed ZIP named `onsen-code-VERSION-mac-arm64.zip` or `onsen-code-VERSION-mac-x64.zip` on tag `vVERSION`. The packaging scripts currently produce development files only. Sign, notarize and test with two signed builds before distributing automatic updates. Never rename an unsigned ZIP to enable installation.
 
-On supported builds, **Download update** stages a verified update for installation on next quit. **Restart to update** asks for confirmation. Background download on launch requires separate opt-in. Codex CLI checks compare the local version with npm. Update Codex through its original package manager. T3 stays pinned to the app.
+On supported builds, **Download update** stages a verified update for installation on next quit. **Restart to update** asks for confirmation. Background download on launch requires separate opt-in. Codex CLI checks compare the local version with npm. Update Codex through its original package manager. The T3 row compares the version pinned by Onsen with the latest official `t3` npm release. New releases link to upstream notes. After updating Onsen, use **Codex setup → Install or verify T3** to fetch the compatible server.
 
 ## Local Codex and MCP
 

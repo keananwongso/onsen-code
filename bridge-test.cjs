@@ -32,6 +32,7 @@ const { chromium } = require("playwright-core"),
               status: "Update available",
               available: true,
             },
+            { id: "t3", installed: "0.1.18", latest: "0.1.19", available: true, status: "New upstream release" },
           ];
         },
         async openRelease(id) {
@@ -89,10 +90,12 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector("#updates.available");
     assert.equal(
       await p.getAttribute("#updates", "title"),
-      "Update this app and 1 provider",
+      "New releases · Onsen Code, Codex CLI, T3 Code server",
     );
     await p.click(".updatePanel button.available:first-child");
     assert.equal(await p.evaluate(() => window.opened), "app");
+    await p.getByText("T3 Code server", { exact: true }).click();
+    assert.equal(await p.evaluate(() => window.opened), "t3");
     await p.check(".updatePanel input");
     await p.reload();
     await p.waitForSelector("#updates.available");

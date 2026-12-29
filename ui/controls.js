@@ -435,7 +435,7 @@ if (api?.checkUpdates) {
   const trigger = $("#updates"),
     preference = "onsen-code.check-updates",
     channelKey = "onsen-code.update-channel";
-  const names = { app: "Onsen Code", codex: "Codex CLI" };
+  const names = { app: "Onsen Code", codex: "Codex CLI", t3: "T3 Code server" };
   const panel = el("div", "updatePanel");
   const channel = el("select");
   channel.add(new Option("Stable", "stable"));
@@ -465,7 +465,7 @@ if (api?.checkUpdates) {
     "muted",
     api.demoOnly
       ? "Checks GitHub for app releases. This Intel build is demo only."
-      : "Checks GitHub for app releases and npm for Codex. Update Codex with your package manager.",
+      : "Checks GitHub for Onsen and npm for Codex and T3. Onsen pins a compatible T3 version. Update Codex with your package manager.",
   );
   panel.append(
     channelLabel,
@@ -605,7 +605,7 @@ if (api?.checkUpdates) {
             "small",
             "",
             [
-              row.installed || "Unknown",
+              row.id === "t3" ? "Pinned " + row.installed : row.installed || "Unknown",
               row.latest && row.latest !== row.installed
                 ? "Latest " + row.latest
                 : "",
@@ -621,12 +621,9 @@ if (api?.checkUpdates) {
         results.append(item);
       }
       const available = rows.filter((r) => r.available);
-      badge =
-        available.length === 2
-          ? "Update this app and 1 provider"
-          : available.length
-            ? "Update " + names[available[0].id]
-            : "Check for updates";
+      badge = available.length
+        ? "New releases · " + available.map((row) => names[row.id]).join(", ")
+        : "Check for updates";
       checked = true;
     } catch {
       results.textContent = "Updates unavailable. Try again.";

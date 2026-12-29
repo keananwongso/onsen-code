@@ -193,8 +193,12 @@ test("only newer stable releases produce notifications", async () => {
   );
   assert.deepEqual(
     rows.map((r) => r.available),
-    [true, true],
+    [true, true, true],
   );
+  assert.equal(rows[2].id, "t3");
+  assert.equal(rows[2].installed, require("./package.json").dependencies.t3);
+  assert.match(rows[2].status, /upstream/);
+  assert.equal(releasePage("t3"), "https://github.com/pingdotgg/t3code/releases/latest");
   assert.throws(() => releasePage("https://example.com"));
   assert.throws(() => releasePage("__proto__"));
   assert.equal(
