@@ -507,6 +507,11 @@ select {
   color: var(--green);
   width: 14px;
 }
+.progress {
+  color: var(--green);
+  font-weight: 450;
+  animation: breathe 1s infinite alternate;
+}
 .busy:before {
   content: "";
   width: 8px;
@@ -518,7 +523,7 @@ select {
 @keyframes breathe {
   to {
     opacity: 0.3;
-    transform: scale(0.76);
+
   }
 }
 @keyframes enter {
@@ -731,6 +736,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 1.5em;
   margin-top: 5px;
 }
 .delivery button {

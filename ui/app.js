@@ -69,6 +69,7 @@ function user(t, s) {
   const a = el("div", "author");
   a.innerHTML = '<b class="logo"></b> Onsen Code';
   t.log.append(a);
+  t.author = a;
   return bubble;
 }
 function answer(t, text = "") {
@@ -331,7 +332,13 @@ function update(t, deferRail = false) {
         setTimeout(list, 0);
       });
   } else list();
-  if (second) secondStatus();
+  if (t.author) {
+    const working = t.busy && !t.pending.size && t.status === "Working…";
+    const progress = t.author.querySelector(".progress");
+    if (!working) progress?.remove();
+    else if (!progress) t.author.append(el("span", "progress", "Working"));
+  }
+  if (second === t) secondStatus();
   if (current !== t) return;
   $("form").hidden = !!t.readonly;
   $("#title").textContent = t.title;
@@ -347,9 +354,6 @@ function update(t, deferRail = false) {
   $("#folder").append(label(t.folder));
   $("#folder").title = t.folder;
   statusFor(t, "", box);
-  box.placeholder = t.log.querySelector(".user")
-    ? "Ask a follow-up…"
-    : "What would you like to work on?";
 }
 function size() {
   if (CSS.supports("field-sizing", "content")) return;
@@ -393,6 +397,8 @@ function statusFor(t, suffix, input) {
       ? "Delivery failed"
       : t.status;
   const state = el("span", "state", text);
+  input.placeholder = t.busy ? "Draft a follow-up…" :
+    t.author ? "Ask a follow-up…" : "What would you like to work on?";
   state.title = text;
   line.append(
     state,
@@ -677,10 +683,15 @@ $("#account").onclick = () => {
   else if (!live)
     opts.append(el("p", "", "Use the desktop app to connect local Codex."));
 };
+function focusComposer(t) {
+  if (t === current) box.focus({ preventScroll: true });
+  else if (t === second) rightBox.focus({ preventScroll: true });
+}
 function approval(t, id, detail, decide, canApprove = true) {
   const d = el("div", "permission"),
     row = el("div", "row");
   const act = async (v) => {
+    focusComposer(t);
     for (const b of row.children) b.disabled = true;
     try {
       await decide(v);
@@ -714,7 +725,10 @@ function approval(t, id, detail, decide, canApprove = true) {
   follow(t);
 }
 function finish(t, status) {
-  for (const d of t.pending.values()) d.remove();
+  for (const d of t.pending.values()) {
+    if (d.contains(document.activeElement)) focusComposer(t);
+    d.remove();
+  }
   t.pending.clear();
   t.busy = false;
   t.status = status;
@@ -1111,6 +1125,7 @@ const outbox = new Outbox(
     if (t.failed) {
       receipt.append(
         button("Retry", () => {
+          focusComposer(t);
           outbox.retry(payload.messageId);
           follow(t);
         }),
@@ -1119,7 +1134,7 @@ const outbox = new Outbox(
       t.status = "Working…";
       if (!live) demo(t);
     }
-    update(t, status === "Sending" || status === "Uploading");
+    update(t, true);
     follow(t);
   },
 );
@@ -1164,7 +1179,7 @@ document.onkeydown = (e) => {
     if (second && innerWidth < 1150 && !body.classList.contains("closed"))
       rail(true);
     else if (mobile.matches && !body.classList.contains("closed")) rail(true);
-    else if (current.busy) send();
+    else if (current.busy && document.activeElement.closest("main")) send();
     else box.focus();
   }
 };
@@ -1172,14 +1187,15 @@ api?.events(({ id, type, value }) => {
   const t = threads.find((t) => t.id === id);
   if (!t) return;
   if (type === "ack") {
+    if (!t.receipts.has(value)) return;
     outbox.ack(value);
     return;
   }
   if (type === "sending" || type === "reconnecting") {
     const receipt = t.receipts.get(value);
-    if (receipt && receipt.dataset.state !== "Sent") {
+    if (receipt && !["Sent", "Failed"].includes(receipt.dataset.state)) {
       t.status = type === "sending" ? "Sending" : "Reconnecting";
-      receipt.textContent = t.status;
+      receipt.dataset.state = receipt.textContent = t.status;
       update(t);
     }
     return;
@@ -1195,7 +1211,9 @@ api?.events(({ id, type, value }) => {
     else message.textContent = value.text;
   }
   if (type === "resolved") {
-    t.pending.get(value)?.remove();
+    const prompt = t.pending.get(value);
+    if (prompt?.contains(document.activeElement)) focusComposer(t);
+    prompt?.remove();
     t.pending.delete(value);
     update(t);
   }
@@ -1218,9 +1236,10 @@ api?.events(({ id, type, value }) => {
       child.output.textContent === value.text
     )
       return;
+    const prior = child.status;
     child.status = value.status + " · read only";
     child.output.textContent = value.text;
-    update(child);
+    if (child.status !== prior) update(child);
     follow(child);
   }
   if (type === "delta") delta(t, value);
