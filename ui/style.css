@@ -331,7 +331,7 @@ article {
 }
 .answer {
   font: var(--chat-size)/1.62 var(--chat-font);
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 13px 0;
 }
 .answer:empty {
@@ -1733,3 +1733,92 @@ form > .row {
 #welcome #account {
   margin-right: auto;
 }
+
+.answer :is(h1,h2,h3,h4,h5,h6) {
+  font: 600 1.08em/1.35 var(--chat-font);
+  margin: 1.15em 0 .4em;
+  letter-spacing: -.02em;
+}
+.answer h1 { font-size: 1.38em; }
+.answer h2 { font-size: 1.22em; }
+.answer :is(p,ul,ol,blockquote,pre,table) { margin: .65em 0; }
+.answer :is(ul,ol) { padding-left: 1.35em; }
+.answer li { margin: .22em 0; }
+.answer li::marker { color: var(--green); }
+.answer blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: .9em;
+  color: var(--dim);
+}
+.answer :not(pre) > code {
+  background: var(--bubble);
+  border-radius: 5px;
+  padding: .12em .32em;
+}
+.answer pre, .answer table {
+  overflow: auto;
+  display: block;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 15px;
+}
+.answer table { font: var(--ui-size)/1.5 var(--ui-font); border-collapse: collapse; }
+.answer :is(td,th) { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.answer > :first-child { margin-top: 0; }
+.answer > :last-child { margin-bottom: 0; }
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  min-height: 28px;
+}
+.steam { display: flex; }
+.steam svg { width: 23px; height: 23px; overflow: visible; }
+.steam path { animation: rise 1.35s ease-in-out infinite; }
+.steam path:nth-child(2) { animation-delay: -.9s; }
+.steam path:nth-child(3) { animation-delay: -.45s; }
+@keyframes rise {
+  0%, 100% { transform: translateY(3px) scaleY(.76); opacity: .38; }
+  50% { transform: translateY(-2px); opacity: 1; }
+}
+.phase, .activity button span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.phase {
+  font-weight: 550;
+  background: linear-gradient(105deg,var(--green) 35%,var(--logo-soft) 49%,var(--green) 63%);
+  background-size: 260% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: glint 2.2s linear infinite;
+}
+@keyframes glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.elapsed { font-size: .9em; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+nav .running { animation: breathe .8s infinite alternate; color: var(--green); }
+.activity button { max-width: 100%; }
+.activity button svg { flex: none; }
+.approvals { flex: none; color: var(--green); padding: 4px 8px; gap: 5px; }
+.waiting .approvals { background: var(--selected); font-weight: 600; }
+.permission { border-color: var(--tint); }
+.permission pre { overflow: auto; overflow-wrap: anywhere; }
+@media (forced-colors: active) { .phase { color: CanvasText; } }
+.suggestions {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-height: min(34vh, 315px);
+  width: min(100%, 425px);
+  transform-origin: bottom left;
+}
+.suggestions button { overflow-wrap: anywhere; }
+.suggestions svg { flex: none; }
+.suggestions [aria-selected="true"] { background: var(--selected); color: var(--green); }
+
+.activity small { font-size: .9em; color: var(--dim); }
+.activeTool small { color: var(--green); animation: breathe .85s infinite alternate; }

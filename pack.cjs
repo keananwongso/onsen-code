@@ -7,7 +7,7 @@ let html = read("index.html")
     '<link rel="stylesheet" href="style.css">',
     () => "<style>" + read("style.css") + "</style>",
   )
-  .replace(/<script src="([\w.]+)"><\/script>/g, (_, name) => {
+  .replace(/<script src="([\w.\/-]+)"><\/script>/g, (_, name) => {
     const js = read(name).replace(/\r\n/g, "\n");
     hashes.push(
       "'sha256-" +
@@ -21,6 +21,7 @@ html +=
   "\n<!--\n" +
   fs.readFileSync("T3-LICENSE") +
   "\n" +
+  fs.readFileSync("node_modules/markdown-it/LICENSE") + "\n" +
   read("LUCIDE-LICENSE") +
   "\n-->";
 fs.writeFileSync("onsen-code-demo.html", html);

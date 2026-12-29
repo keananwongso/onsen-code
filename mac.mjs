@@ -21,6 +21,8 @@ for (const file of [
   "t3.cjs",
   "LICENSE",
   "T3-LICENSE",
+  "node_modules/markdown-it/dist/browser/markdown-it.umd.min.js",
+  "node_modules/markdown-it/LICENSE",
   "node_modules/t3/bin",
   "node_modules/t3/package.json",
 ])

@@ -19,7 +19,7 @@ for arch in sys.argv[1:] or ['arm64','x64']:
         assert json.loads(z.read(res+'app/package.json'))['productName']=='Onsen Code'
         assert z.read(res+info['CFBundleIconFile'])==Path('Onsen Code.icns').read_bytes()
         assert z.read(res+'Electron-LICENSE') and z.read(res+'Electron-LICENSES.chromium.html')
-        for p in [*Path('ui').glob('*'),*map(Path,['harness.cjs','runtime.cjs','desktop.cjs','updates.cjs','mac-updater.cjs','preload.cjs','t3.cjs','mcp.cjs','node_modules/t3/bin/t3.mjs','node_modules/t3/package.json'])]:
+        for p in [*Path('ui').glob('*'),*map(Path,['harness.cjs','runtime.cjs','desktop.cjs','updates.cjs','mac-updater.cjs','preload.cjs','t3.cjs','mcp.cjs','node_modules/markdown-it/dist/browser/markdown-it.umd.min.js','node_modules/markdown-it/LICENSE','node_modules/t3/bin/t3.mjs','node_modules/t3/package.json'])]:
             assert z.read(res+'app/'+str(p))==p.read_bytes(),p
         links=[f for f in z.infolist() if stat.S_ISLNK(f.external_attr>>16)]
         assert links and all((root.parent/f.filename).exists() for f in links)

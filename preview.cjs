@@ -3,6 +3,10 @@ const http = require("node:http"),
 http
   .createServer((req, res) => {
     const path = req.url === "/" ? "index.html" : req.url.slice(1);
+    if (path === "node_modules/markdown-it/dist/browser/markdown-it.umd.min.js") {
+      res.setHeader("Content-Type", "text/javascript");
+      return res.end(fs.readFileSync(__dirname + "/" + path));
+    }
     if (
       ![
         "index.html",

@@ -72,9 +72,21 @@ function user(t, s) {
   t.author = a;
   return bubble;
 }
+// Model text is untrusted. Keep HTML escaped and external resources inert.
+const markdown = window.markdownit({ html: false, linkify: false });
+markdown.renderer.rules.image = (tokens, i) => markdown.utils.escapeHtml(tokens[i].content);
+markdown.renderer.rules.link_open = () => "";
+markdown.renderer.rules.link_close = () => "";
+const sources = new WeakMap();
+function renderReply(node, source) {
+  if (sources.get(node) === source) return;
+  sources.set(node, source);
+  node.innerHTML = markdown.render(source);
+}
 function answer(t, text = "") {
-  const e = el("div", "answer", text);
-  t.log.append(e);
+  const e = el("div", "answer");
+  if (text) renderReply(e, text);
+  t.log.insertBefore(e, t.progress || null);
   return e;
 }
 function activity(t, title, info) {
@@ -91,8 +103,8 @@ function activity(t, title, info) {
     p = el("pre", "", info);
   area.append(p);
   d.append(b, area);
-  t.log.append(d);
-  return p;
+  t.log.insertBefore(d, t.progress || null);
+  return d;
 }
 function stats(container, diff) {
   container.append(el("span", "spacer"));
@@ -125,7 +137,7 @@ function card(t) {
     stats(b, diff);
     d.append(b);
   });
-  t.log.append(d);
+  t.log.insertBefore(d, t.progress || null);
 }
 function review(on, files = current.files, index = 0) {
   body.classList.toggle("reviewing", on);
@@ -230,7 +242,7 @@ function list() {
     const b = button("", () => select(t));
     b.title = t.title;
     b.append(el("span", "", t.title));
-    if (t.busy) b.append(el("small", "", t.pending.size ? "Review" : "•••"));
+    if (t.busy) b.append(el("small", t.pending.size ? "" : "running", t.pending.size ? "Review" : "•••"));
     b.classList.toggle("active", t === current);
     if (t.failed) b.append(el("small", "failure", "Failed"));
     b.classList.toggle("pinned", t === second);
@@ -325,6 +337,35 @@ function select(t) {
   if (!mobile.matches && !t.readonly) box.focus({ preventScroll: true });
 }
 let deferredRail;
+function showWork(t) {
+  const active = t.busy && !t.pending.size &&
+    ["Sending", "Uploading", "Reconnecting", "Working…"].includes(t.status);
+  if (!active) {
+    clearInterval(t.clock);
+    t.progress?.remove();
+    t.progress = null;
+    return;
+  }
+  if (!t.progress) {
+    const row = t.progress = el("div", "progress");
+    const steam = el("span", "steam");
+    steam.setAttribute("aria-hidden", "true");
+    steam.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 17c4-5-3-7 0-12"/><path d="M12 17c4-5-3-8 0-14"/><path d="M18 17c4-5-3-7 0-12"/></svg>';
+    const elapsed = el("span", "elapsed");
+    const tick = () => {
+      const seconds = Math.floor((performance.now() - t.started) / 1000);
+      elapsed.textContent = seconds < 60 ? seconds + "s" :
+        Math.floor(seconds / 60) + "m " + seconds % 60 + "s";
+    };
+    tick();
+    t.clock = setInterval(tick, 1000);
+    row.append(steam, el("span", "phase"), elapsed);
+    t.log.append(row);
+  }
+  const phase = t.status === "Working…" ? t.phase || "Working" : t.status;
+  const label = t.progress.querySelector(".phase");
+  label.textContent = label.title = phase;
+}
 function update(t, deferRail = false) {
   if (deferRail) {
     if (!deferredRail)
@@ -334,12 +375,7 @@ function update(t, deferRail = false) {
       });
   } else list();
   if (t.link) t.link.querySelector("small").textContent = threadState(t);
-  if (t.author) {
-    const working = t.busy && !t.pending.size && t.status === "Working…";
-    const progress = t.author.querySelector(".progress");
-    if (!working) progress?.remove();
-    else if (!progress) t.author.append(el("span", "progress", "Working"));
-  }
+  showWork(t);
   if (second === t) secondStatus();
   if (current !== t) return;
   $("form").hidden = !!t.readonly;
@@ -389,7 +425,7 @@ function statusFor(t, suffix, input) {
   sendState(t, suffix, input);
   const line = $("#status" + suffix),
     failed = t.failed || t.status.toLowerCase() === "failed";
-  line.className = failed ? "failure" : t.busy ? "busy" : "";
+  line.className = failed ? "failure" : t.pending.size ? "waiting" : t.busy ? "busy" : "";
   line.replaceChildren();
   if (!t.busy && !failed && t.status === "Completed")
     line.innerHTML = icon("check");
@@ -408,7 +444,7 @@ function statusFor(t, suffix, input) {
   line.append(
     state,
     el("span", "spacer"),
-    live ? "ChatGPT plan" : second ? "Demo" : "Demo · simulated responses",
+    live && !t.readonly ? permissionControl(t) : live ? "Read only" : second ? "Demo" : "Demo · simulated responses",
   );
 }
 box.oninput = () => {
@@ -642,6 +678,25 @@ function focusComposer(t) {
   if (t === current) box.focus({ preventScroll: true });
   else if (t === second) rightBox.focus({ preventScroll: true });
 }
+function permissionControl(t) {
+  const count = t.pending.size;
+  const control = button(count ? "Review (" + count + ")" : "Approvals", () => {
+    const prompt = t.pending.values().next().value;
+    if (prompt) {
+      prompt.scrollIntoView({ block: "center" });
+      prompt.focus({ preventScroll: true });
+      return;
+    }
+    dialog("Approvals");
+    opts.append(
+      el("strong", "", "Approval required"),
+      el("p", "", "Codex asks before actions that need permission. Reads and tools allowed by your profile can run without a prompt."),
+      el("p", "muted", "No pending requests in this thread."),
+    );
+  }, "shield-check");
+  control.className = "approvals";
+  return control;
+}
 function approval(t, id, detail, decide, canApprove = true) {
   const d = el("div", "permission"),
     row = el("div", "row");
@@ -674,8 +729,12 @@ function approval(t, id, detail, decide, canApprove = true) {
     el("pre", "", detail),
     row,
   );
+  d.tabIndex = -1;
+  d.setAttribute("role", "group");
+  d.setAttribute("aria-label", "Permission requested");
+  if (!canApprove) d.append(el("p", "muted", "This request cannot be approved here."));
   t.pending.set(id, d);
-  t.log.append(d);
+  t.log.insertBefore(d, t.progress || null);
   update(t);
   follow(t);
 }
@@ -685,6 +744,12 @@ function finish(t, status) {
     d.remove();
   }
   t.pending.clear();
+  for (const row of t.tools.values()) {
+    if (row.classList.contains("activeTool")) {
+      row.classList.remove("activeTool");
+      row.querySelector("small").textContent = "";
+    }
+  }
   t.busy = false;
   t.status = status;
   t.stream = null;
@@ -788,6 +853,9 @@ async function send(t = current, input = box) {
   t.bottom = true;
   t.busy = true;
   t.run = (t.run || 0) + 1;
+  t.tools = new Map();
+  t.started = performance.now();
+  t.phase = "";
   t.status = "Sending";
   const bubble = user(t, s);
   bubble.dataset.id = messageId;
@@ -1014,7 +1082,7 @@ function linkChild(t) {
   link.append(el("span", "", t.title), el("small", "", threadState(t)));
   link.insertAdjacentHTML("beforeend", icon("chevron-right"));
   t.link = link;
-  t.parent.log.append(link);
+  t.parent.log.insertBefore(link, t.parent.progress || null);
 }
 $("#split").onclick = () => {
   if (second) pin(null);
@@ -1293,11 +1361,8 @@ api?.events(({ id, type, value }) => {
   if (type === "text") {
     if (!t.messages.has(value.id)) t.messages.set(value.id, answer(t));
     const message = t.messages.get(value.id);
-    const before = message.textContent;
-    if (before === value.text) return;
-    if (message.firstChild && value.text.startsWith(before))
-      message.firstChild.appendData(value.text.slice(before.length));
-    else message.textContent = value.text;
+    if (sources.get(message) === value.text) return;
+    renderReply(message, value.text);
   }
   if (type === "resolved") {
     const prompt = t.pending.get(value);
@@ -1323,12 +1388,12 @@ api?.events(({ id, type, value }) => {
     }
     if (
       child.status === value.status + " · read only" &&
-      child.output.textContent === value.text
+      sources.get(child.output) === value.text
     )
       return;
     const prior = child.status;
     child.status = value.status + " · read only";
-    child.output.textContent = value.text;
+    renderReply(child.output, value.text);
     if (child.status !== prior) update(child);
     follow(child);
   }
@@ -1337,9 +1402,21 @@ api?.events(({ id, type, value }) => {
     if (!t.stream) answer(t, value);
     t.stream = null;
   }
+  if (type === "phase") {
+    t.phase = value;
+    showWork(t);
+  }
   if (type === "tool") {
     t.stream = null;
-    activity(t, value.title, value.info);
+    let item = t.tools.get(value.id);
+    if (!item) {
+      item = activity(t, value.title, value.info);
+      item.querySelector("button").insertBefore(el("small"), item.querySelector("svg:last-child"));
+      t.tools.set(value.id, item);
+    }
+    item.querySelector("small").textContent = value.status;
+    item.querySelector("pre").textContent = value.info;
+    item.classList.toggle("activeTool", ["running", "pending"].includes(value.status));
   }
   if (type === "approval")
     approval(
