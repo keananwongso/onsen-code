@@ -1,12 +1,26 @@
-# Onsen Code ♨️
+<p align="center">
+  <img src="onsen-code-icon.svg" width="112" alt="">
+</p>
 
-Onsen Code is a local Electron workspace for coding with [T3 Code](https://github.com/pingdotgg/t3code) and Codex. Follow a subagent in one pane while you work in another. When you send screenshots, the message and local previews appear immediately. If delivery fails, retry the same message with its attachments intact.
+<h1 align="center">Onsen Code</h1>
+
+<p align="center">Work with Codex in one pane and follow a subagent in the other.</p>
+
+<p align="center">
+  <strong><a href="https://github.com/keananwongso/onsen-code/releases/download/v0.2.0-preview.1/onsen-code-0.2.0-mac-arm64-unsigned.zip">↓ Download for Mac</a></strong>
+  · <a href="https://github.com/keananwongso/onsen-code/releases/tag/v0.2.0-preview.1">Release notes</a>
+  · <a href="#quick-start">Run from source</a>
+</p>
+
+<p align="center"><sub>Apple Silicon · macOS 13+ · Unsigned, unnotarized preview</sub></p>
 
 ![Onsen Code showing a synthetic search task and its diff summary](appearance/light.png)
 
 ## Quick start
 
-Install Node.js 24 and Git. From a terminal run
+**Mac preview** — Unzip the download and open Onsen Code.app. If macOS blocks it, keep protections enabled and run from source below. The demo needs no account. [Connect local Codex](https://github.com/keananwongso/onsen-code/blob/v0.2.0-preview.1/RELEASE.md#local-codex-and-mcp) for live sessions.
+
+**From source** — Install Node.js 24 and Git. From a terminal run
 
 ```sh
 git clone https://github.com/keananwongso/onsen-code.git
