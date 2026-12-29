@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("onsenCode", {
   discover: call("discover"),
   install: call("install"),
   pick: call("pick"),
+  files: call("files"),
   send: call("send"),
   stop: call("stop"),
   decide: call("decide"),

@@ -269,3 +269,23 @@ test("T3 message nodes route to their own parent turn or agent", async () => {
     ],
   );
 });
+test("projected activity reports real file and tool states without leaking MCP arguments", async () => {
+  const events = [];
+  const h = new Harness((_, type, value) => events.push([type, value]));
+  const s = { id: "t", active: "m", seen: new Set() };
+  const p = {
+    runs: [{ id: "r", rootNodeId: "root", userMessageId: "m", status: "running" }],
+    messages: [], subagents: [], runtimeRequests: [], checkpoints: [],
+    turnItems: [
+      { runId: "r", id: "read", type: "command_execution", input: "/bin/zsh -lc 'cat pond.txt'", status: "completed" },
+      { runId: "r", id: "mcp", type: "dynamic_tool", toolName: "lookup", input: {key:"PRIVATE"}, status: "running" },
+    ],
+  };
+  await h.apply(s, p);
+  await h.apply(s, p);
+  p.turnItems[1].status = "completed";
+  await h.apply(s, p);
+  assert.deepEqual(events.filter(([k]) => k === "phase").map(([,v]) => v), ["lookup", ""]);
+  assert.deepEqual(events.filter(([k]) => k === "tool").map(([,v]) => v.title), ["File read · pond.txt", "lookup", "lookup"]);
+  assert(!JSON.stringify(events).includes("PRIVATE"));
+});

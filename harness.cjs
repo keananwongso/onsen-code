@@ -35,6 +35,28 @@ function catalog(p) {
       };
     });
 }
+// Show only fields intended for the timeline. Dynamic tool payloads may contain secrets.
+function describeActivity(item) {
+  switch (item.type) {
+    case "command_execution": {
+      const shell = /^(?:\/bin\/)?(?:zsh|bash|sh) -l?c '([^']+)'$/.exec(item.input);
+      const command = shell?.[1] || item.input || "";
+      const read = /^(?:cat|head|tail|less)\s+(?:--\s+)?([^;&|<>\n]+)$/.exec(command);
+      const title = read ? "File read · " + read[1] : item.description || command || item.title || "Command";
+      return { title: title.slice(0, 140), info: item.input || title };
+    }
+    case "dynamic_tool":
+      return { title: item.toolName || item.title || "Tool call", info: item.title || item.toolName || "Tool call" };
+    case "file_change":
+      return { title: "File change · " + item.fileName, info: item.fileName };
+    case "file_search":
+      return { title: "File search", info: item.pattern || item.title || "Project files" };
+    case "web_search":
+      return { title: "Web search", info: item.patterns?.join("\n") || item.title || "Web" };
+    case "reasoning":
+      if (item.text) return { title: item.title || "Reasoning summary", info: item.text };
+  }
+}
 class Harness {
   client = new T3();
   projects = new Map();
@@ -87,6 +109,15 @@ class Harness {
           reject(e);
         });
     });
+  }
+  async files(folder, query) {
+    if (!this.projects.has(folder) || typeof query !== "string" || query.length > 256)
+      throw Error("Invalid file search");
+    const { entries } = await this.client.request("projects.searchEntries", {
+      cwd: folder, query: query.trim(), limit: 12, kind: "file",
+    });
+    return entries.filter((e) => e.kind === "file" && !e.ignored && !/[\r\n]/.test(e.path))
+      .map((e) => e.path);
   }
   async add(folder) {
     if (this.projects.has(folder)) return folder;
@@ -199,6 +230,8 @@ class Harness {
         dispatchMode: { type: "start_immediately" },
       });
     }
+    s.activity = new Map();
+    s.phase = "";
     s.run = null;
     s.active = messageId;
     this.emit(id, "sending", messageId);
@@ -299,17 +332,22 @@ class Harness {
     }
     for (const m of replies.filter((m) => owner(m) === run.rootNodeId))
       emit("text", { id: m.id, text: m.text });
-    for (const item of p.turnItems.filter((i) => i.runId === run.id)) {
-      if (s.seen.has(item.id)) continue;
-      if (item.type === "command_execution" || item.type === "reasoning") {
-        s.seen.add(item.id);
-        emit("tool", {
-          title:
-            item.title ||
-            (item.type === "reasoning" ? "Reasoning summary" : "Command"),
-          info: item.input || item.text || "No summary",
-        });
+    const items = p.turnItems.filter((i) => i.runId === run.id);
+    let phase = "";
+    for (const item of items) {
+      const active = item.status === "running" || item.status === "pending";
+      const tool = describeActivity(item);
+      if (tool && active) phase = tool.title;
+      if (tool) {
+        s.activity ??= new Map();
+        const status = item.status || "";
+        if (s.activity.get(item.id) !== status) {
+          s.activity.set(item.id, status);
+          emit("tool", { ...tool, id: item.id, status });
+        }
+        continue;
       }
+      if (s.seen.has(item.id)) continue;
       if (
         item.type === "approval_request" &&
         p.runtimeRequests.some(
@@ -332,6 +370,10 @@ class Harness {
           canApprove: this.approvals.get(key).canApprove,
         });
       }
+    }
+    if (phase !== (s.phase || "")) {
+      s.phase = phase;
+      emit("phase", phase);
     }
     if (
       run.completedAt ||

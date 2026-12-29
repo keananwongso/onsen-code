@@ -224,6 +224,7 @@ app.whenReady().then(() => {
       const dir = await folder();
       return dir && host.add(dir);
     },
+    files: (folder, query) => host.files(folder, query),
     send: (x) => host.deliver(x),
     stop: (id) => host.stop(id),
     decide: (k, v) => host.decide(k, v),

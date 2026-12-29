@@ -12,6 +12,7 @@ const { binary, environment } = require("./runtime.cjs"),
   const env = environment(home),
     folder = join(home, "project");
   fs.mkdirSync(folder);
+  fs.writeFileSync(join(folder, "sample.txt"), "fixture");
   await client.boot(
     process.env.ONSEN_CODE_SMOKE_BINARY || binary(environment()),
     {
@@ -23,6 +24,13 @@ const { binary, environment } = require("./runtime.cjs"),
     },
     folder,
   );
+  const { Harness } = require("./harness.cjs");
+  const h = new Harness(() => {});
+  h.client = client;
+  h.projects.set(folder, "test");
+  assert((await h.files(folder, "sample")).includes("sample.txt"));
+  await assert.rejects(h.files(home, ""), /Invalid file search/);
+  console.log("Project-scoped T3 file search passed");
   const config = await client.request("server.getConfig");
   const provider = config.providers.find((x) => x.instanceId === "codex");
   assert.notEqual(provider.auth.status, "authenticated");
