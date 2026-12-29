@@ -1,4 +1,4 @@
-# Onsen Code 0.2.1-preview.1 · Apple Silicon
+# Onsen Code 0.2.1-preview.2 · Apple Silicon
 
 ## Run on a Mac
 
@@ -15,7 +15,7 @@ Quit the app before packaging. Run `npm run mac:arm64` on Apple Silicon or `npm 
 
 On Apple Silicon, run `python3 verify-mac.py arm64` after packaging. With [uv](https://docs.astral.sh/uv/) and ImageMagick installed, run `npm run dmg` to wrap that build in a Finder disk image. The app and Applications shortcut appear side by side. Open the DMG, drag Onsen Code into Applications and eject the disk image.
 
-The preview is unsigned and unnotarized. Gatekeeper may block launch. Keep protections enabled and use the source instructions above if blocked. The app has launched on a development Mac. A clean Mac install remains unverified.
+On macOS the packager applies an ad-hoc signature after copying every resource. The `-unsigned` suffix means no Developer ID. The DMG build requires a valid bundle signature. This preview passed `codesign --verify --deep --strict` but failed Gatekeeper assessment because it lacks Developer ID signing and notarization. Keep protections enabled and use the source instructions above if blocked. The app has launched on a development Mac. A clean Mac install remains unverified.
 
 ## Checking for updates
 
@@ -23,7 +23,7 @@ Choose **Onsen Code → Check for Updates…** or the sidebar arrow. Preview bui
 
 When a newer unsigned preview is available, choose **Download DMG** and save it under a new filename. Onsen verifies its size and SHA-256 against GitHub release metadata and reveals the file in Finder. Save work, quit Onsen Code and install manually. A matching digest verifies file integrity. It cannot authenticate the publisher independently of GitHub.
 
-Only Developer ID signed Mac builds can stage updates through Electron and Squirrel.Mac. This requires a matching signed ZIP named `onsen-code-VERSION-mac-arm64.zip` or `onsen-code-VERSION-mac-x64.zip` on tag `vVERSION`. The packaging scripts currently produce unsigned files only. Sign, notarize and test with two signed builds before distributing automatic updates. Never rename an unsigned ZIP to enable installation.
+Only Developer ID signed Mac builds can stage updates through Electron and Squirrel.Mac. This requires a matching signed ZIP named `onsen-code-VERSION-mac-arm64.zip` or `onsen-code-VERSION-mac-x64.zip` on tag `vVERSION`. The packaging scripts currently produce development files only. Sign, notarize and test with two signed builds before distributing automatic updates. Never rename an unsigned ZIP to enable installation.
 
 On supported builds, **Download update** stages a verified update for installation on next quit. **Restart to update** asks for confirmation. Background download on launch requires separate opt-in. Codex CLI checks compare the local version with npm. Update Codex through its original package manager. T3 stays pinned to the app.
 

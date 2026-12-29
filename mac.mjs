@@ -46,6 +46,30 @@ const [build] = await packager({
   appVersion: pkg.version,
   electronVersion: pkg.devDependencies.electron,
   icon: join(process.cwd(), "Onsen Code.icns"),
+  // Seal the complete bundle, including Electron's licenses, before archiving.
+  extraResource: [],
+  afterCopyExtraResources: [
+    async ({ buildPath }) => {
+      for (const file of ["LICENSE", "LICENSES.chromium.html"])
+        await cp(
+          join(buildPath, file),
+          join(buildPath, "Onsen Code.app", "Contents", "Resources", "Electron-" + file),
+        );
+    },
+  ],
+  osxSign: process.platform === "darwin" && {
+    identity: "-",
+    identityValidation: false,
+    continueOnError: false,
+    preAutoEntitlements: false,
+    preEmbedProvisioningProfile: false,
+    // Ad-hoc builds have no Team ID to bind Electron's nested frameworks to.
+    optionsForFile: () => ({
+      timestamp: "none",
+      hardenedRuntime: false,
+      entitlements: [],
+    }),
+  },
   overwrite: true,
   prune: false,
   asar: false,
@@ -53,11 +77,6 @@ const [build] = await packager({
     ? { cacheRoot: process.env.ONSEN_CODE_CACHE }
     : {},
 });
-for (const file of ["LICENSE", "LICENSES.chromium.html"])
-  await cp(
-    join(build, file),
-    join(build, "Onsen Code.app", "Contents", "Resources", "Electron-" + file),
-  );
 const zip = join(
   out,
   "onsen-code-" +

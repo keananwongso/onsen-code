@@ -2,6 +2,7 @@
 from subprocess import run
 
 files = ["dist/Onsen Code-darwin-arm64/Onsen Code.app"]
+run(["/usr/bin/codesign", "--verify", "--deep", "--strict", files[0]], check=True)
 symlinks = {"Applications": "/Applications"}
 icon = "Onsen Code.icns"
 window_rect = ((240, 180), (560, 300))
