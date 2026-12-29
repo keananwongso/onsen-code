@@ -1,5 +1,7 @@
 # Onsen Code 0.2.1-preview.2 · Apple Silicon
 
+The current source includes recent project shortcuts and a combined model picker. The published 0.2.1-preview.2 DMG predates both features.
+
 ## Run on a Mac
 
 Clone the repository, open Terminal in its root and run the following with native Node 24, npm and Git on macOS 13 or later. Install Apple Command Line Tools if Git is missing. Network access is needed to install dependencies. The demo needs no account.

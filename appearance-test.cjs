@@ -73,7 +73,8 @@ const { chromium } = require("playwright-core"),
     await wait(450);
     await click("#split");
     await wait(550);
-    await click("#effort2Button");
+    await p.focus("#second textarea");
+    await press("Control+Shift+e");
     await press("Home");
     await press("Enter");
     assert.equal(await p.inputValue("#effort2"), "low");
@@ -166,7 +167,8 @@ const { chromium } = require("playwright-core"),
       ),
     );
     await press("Escape");
-    await click("#effortButton");
+    await click("#modelButton");
+    assert(await p.locator("#choices").evaluate((menu) => menu.scrollWidth <= menu.clientWidth));
     await shot("mobile");
     await press("Escape");
     await press("Control+Shift+i");
@@ -181,7 +183,8 @@ const { chromium } = require("playwright-core"),
       ];
       efforts();
     });
-    assert(!(await p.isVisible("#effortButton")));
+    await click("#modelButton");
+    assert.equal(await p.locator(".modelTraits button").count(), 0);
     assert.equal(await p.inputValue("#effort"), "");
     assert.deepEqual(errors, []);
   } finally {

@@ -593,7 +593,14 @@ function efforts(value, suffix = "") {
   const s = $("#effort" + suffix);
   s.hidden = true;
   s.replaceChildren(
-    ...values.map((v) => new Option(v[0].toUpperCase() + v.slice(1), v)),
+    ...values.map(
+      (v, i) =>
+        new Option(
+          m?.supportedReasoningEfforts[i].label ||
+            (v === "xhigh" ? "Extra High" : v[0].toUpperCase() + v.slice(1)),
+          v,
+        ),
+    ),
   );
   s.value = values.includes(value)
     ? value
@@ -608,6 +615,7 @@ function efforts(value, suffix = "") {
 }
 $("#model").onchange = () => {
   current.model = $("#model").value;
+  current.tier = undefined;
   efforts();
   current.effort = $("#effort").value;
 };
@@ -884,6 +892,7 @@ async function send(t = current, input = box) {
     images,
     model: t.model,
     effort: t.effort,
+    tier: t.tier,
   });
   follow(t);
   if (document.activeElement !== input) input.focus({ preventScroll: true });
@@ -910,6 +919,7 @@ function rightControls() {
 }
 $("#model2").onchange = () => {
   second.model = $("#model2").value;
+  second.tier = undefined;
   efforts(null, "2");
   second.effort = $("#effort2").value;
 };
@@ -930,6 +940,7 @@ function pin(t) {
   $("#second").hidden = divider.hidden = !t;
   right.replaceChildren();
   if (!t) {
+    document.dispatchEvent(new CustomEvent("onsen-code-options", { detail: "2" }));
     threadSearch.value = "";
     threadLimit = 60;
     $("#images2").replaceChildren();

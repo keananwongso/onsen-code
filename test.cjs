@@ -2,7 +2,7 @@ const { test } = require("node:test"),
   assert = require("node:assert/strict"),
   { setTimeout: wait } = require("node:timers/promises");
 const { Outbox } = require("./ui/outbox.js"),
-  { Harness, provider } = require("./harness.cjs");
+  { Harness, provider, catalog } = require("./harness.cjs");
 const payload = (messageId) => ({
   messageId,
   commandId: messageId + "-cmd",
@@ -116,6 +116,77 @@ test("T3 projection handles partial messages, child, approval, stop and completi
   p.runs[0].status = "failed";
   await h.apply(s, p);
   assert.equal(events.at(-1)[2].status, "failed");
+});
+test("only advertised model options can reach an approval-required T3 thread", async () => {
+  const model = {
+    slug: "sample",
+    name: "Sample",
+    isLegacy: true,
+    capabilities: {
+      optionDescriptors: [
+        {
+          id: "reasoningEffort",
+          options: [{ id: "xhigh", label: "Extra High" }],
+        },
+        {
+          id: "serviceTier",
+          currentValue: "default",
+          options: [{ id: "default" }, { id: "priority" }, { id: "unknown" }],
+        },
+      ],
+    },
+  };
+  const info = { ...providerInfo, models: [model, ...providerInfo.models] };
+  const [choice] = catalog(info);
+  assert.equal(choice.legacy, true);
+  assert.equal(choice.supportedReasoningEfforts[0].label, "Extra High");
+  assert.deepEqual(choice.tiers, ["default", "priority"]);
+  const commands = [],
+    h = new Harness(() => {});
+  h.projects.set("/demo", "project");
+  h.watch = h.sync = () => {};
+  h.client = {
+    ws: { readyState: 1 },
+    request: async () => ({ providers: [info] }),
+    dispatch: async (cmd) => commands.push(cmd),
+  };
+  const input = {
+    id: "thread",
+    messageId: "m",
+    commandId: "c",
+    folder: "/demo",
+    text: "Test",
+    model: "sample",
+    effort: "xhigh",
+    attachments: [],
+  };
+  await assert.rejects(
+    h.deliver({ ...input, tier: "unknown" }),
+    /Service tier/,
+  );
+  await assert.rejects(
+    h.deliver({ ...input, model: "model", effort: "", tier: "priority" }),
+    /Service tier/,
+  );
+  await assert.rejects(
+    h.deliver({ ...input, effort: "low" }),
+    /Reasoning level/,
+  );
+  assert.equal(commands.length, 0);
+  await h.deliver({ ...input, tier: "default" });
+  assert.equal(commands[0].runtimeMode, "approval-required");
+  assert.deepEqual(commands[0].modelSelection, commands[1].modelSelection);
+  assert.deepEqual(commands[1].modelSelection.options, {
+    reasoningEffort: "xhigh",
+    serviceTier: "default",
+  });
+  await h.deliver({
+    ...input,
+    messageId: "m2",
+    commandId: "c2",
+    tier: "priority",
+  });
+  assert.equal(commands[2].modelSelection.options.serviceTier, "priority");
 });
 test("replay uses identical dispatch and persists attachments once", async () => {
   const h = new Harness(() => {}),

@@ -21,15 +21,24 @@ function catalog(p) {
   return p.models
     .filter((m) => !m.isCustom)
     .map((m) => {
-      const d = m.capabilities?.optionDescriptors?.find(
-        (x) => x.id === "reasoningEffort",
-      );
+      const options = m.capabilities?.optionDescriptors || [];
+      const d = options.find((x) => x.id === "reasoningEffort");
+      const tier = options.find((x) => x.id === "serviceTier");
+      const access = options.find((x) => x.id === "cyberAccessProgram");
       return {
         model: m.slug,
         displayName: m.name,
         isDefault: m.isDefault,
+        legacy: !!m.isLegacy,
+        tiers: (tier?.options || [])
+          .filter((o) => ["default", "priority"].includes(o.id))
+          .map((o) => o.id),
+        currentTier: tier?.currentValue,
+        accessLabel: access?.options?.find((o) => o.id === access.currentValue)
+          ?.label,
         supportedReasoningEfforts: (d?.options || []).map((x) => ({
           reasoningEffort: x.id,
+          label: x.label,
         })),
         defaultReasoningEffort: d?.currentValue || d?.options?.[0]?.id,
       };
@@ -178,10 +187,15 @@ class Harness {
       )
     )
       throw Error("Reasoning level unavailable");
+    if (input.tier !== undefined && !chosen.tiers.includes(input.tier))
+      throw Error("Service tier unavailable");
+    const options = {};
+    if (effort) options.reasoningEffort = effort;
+    if (input.tier) options.serviceTier = input.tier;
     const modelSelection = {
       instanceId: "codex",
       model,
-      ...(effort ? { options: { reasoningEffort: effort } } : {}),
+      ...(Object.keys(options).length ? { options } : {}),
     };
     if (!this.sessions.has(id)) {
       this.sessions.set(id, { id, folder, createId: uuid(), seen: new Set() });

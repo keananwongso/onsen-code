@@ -76,10 +76,19 @@ const { chromium } = require("playwright-core"),
                   { reasoningEffort: "xhigh" },
                 ],
                 defaultReasoningEffort: "xhigh",
+                tiers: ["default", "priority"],
+                currentTier: "default",
+                accessLabel: "Standard",
               },
               {
                 model: "b",
                 displayName: "Test B",
+                supportedReasoningEfforts: [],
+              },
+              {
+                model: "legacy",
+                displayName: "Older model",
+                legacy: true,
                 supportedReasoningEfforts: [],
               },
             ],
@@ -129,15 +138,44 @@ const { chromium } = require("playwright-core"),
     await p.waitForSelector('#account:has-text("Fixture")');
     assert.deepEqual(await p.evaluate(() => calls), ["standard", "standard"]);
     assert.equal(await p.inputValue("#effort"), "xhigh");
-    await p.click("#effortButton");
-    assert.equal(await p.locator("#choices button").count(), 2);
+    assert.match(await p.innerText("#modelButton"), /Test A Extra High/);
+    await p.click("#modelButton");
+    assert.equal(await p.locator(".modelTraits button").count(), 2);
+    assert.equal(await p.locator(".modelRow").count(), 2);
+    await p.click("#modelButton");
+    assert(!(await p.isVisible("#choices")));
+    await p.click("#modelButton");
+    await p.getByText("Show more", { exact: true }).click();
+    assert.equal(await p.locator(".modelRow").count(), 3);
+    await p.getByRole("button", { name: "Favorite Older model" }).click();
     await p.keyboard.press("Escape");
     await p.click("#modelButton");
-    await p
-      .getByText("Test B", { exact: true })
-      .filter({ visible: true })
-      .click();
-    assert(!(await p.isVisible("#effortButton")));
+    await p.click('[aria-label="Favorites"]');
+    assert.equal(await p.locator(".modelRow").count(), 1);
+    await p.getByRole("button", { name: "Unfavorite Older model" }).click();
+    await p.click('.providerRail [aria-label="Codex"]');
+    await p.fill(".modelSearch input", "Older");
+    assert.equal(await p.locator(".modelRow").count(), 1);
+    await p.fill(".modelSearch input", "Test B");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.inputValue("#model"), "b");
+    assert.equal(await p.inputValue("#effort"), "");
+    assert(!(await p.isVisible("#choices")));
+    await p.click("#modelButton");
+    assert.equal(await p.locator(".tierSwitch").count(), 0);
+    await p.keyboard.press("Control+1");
+    assert.equal(await p.inputValue("#model"), "a");
+    await p.click(".tierSwitch button:last-child");
+    assert.match(await p.getAttribute("#modelButton", "title"), /Fast/);
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.inputValue("#effort"), "low");
+    await p.click("#modelButton");
+    await p.click(".modelFooter > button");
+    await p.waitForSelector("dialog[open]");
+    assert.match(await p.innerText("dialog"), /No pending/);
+    await p.keyboard.press("Escape");
     await p.click("#connections");
     assert(await p.locator("dialog select").isDisabled());
     await p.keyboard.press("Escape");
@@ -154,14 +192,18 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.inputValue("#second textarea"), 'Read @"pond notes.md" ');
     await p.fill("#second textarea", "/model");
     await p.keyboard.press("Enter");
-    await p.waitForSelector("#choices button");
-    await p.keyboard.press("Escape");
+    await p.waitForSelector(".modelRow");
+    await p.keyboard.press("Control+2");
+    assert.equal(await p.inputValue("#model2"), "b");
+    assert.equal(await p.inputValue("#model"), "a");
     await p.click("#unsplit");
     await p.setInputFiles("#uploads", ["shots/thread.png", "shots/review.png"]);
     await p.fill("textarea", "First");
     await p.keyboard.press("Enter");
     await p.fill("textarea", "Next draft");
     await p.waitForFunction(() => calls.length === 3);
+    assert.equal(await p.evaluate(() => calls[2].payload.tier), "priority");
+    assert.equal(await p.evaluate(() => calls[2].payload.effort), "low");
     await p.evaluate(() => {
       const { payload, reject } = calls[2];
       emit({ id: payload.id, type: "reconnecting", value: payload.messageId });

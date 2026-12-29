@@ -1303,7 +1303,6 @@ dialog.connections {
 }
 .saveLabel,
 .menuHeader span,
-.menuCopy small,
 .muted {
   color: var(--dim);
   font: 400 max(11px, calc(var(--ui-size) - 2px))/1.4 var(--ui-font);
@@ -1314,11 +1313,10 @@ dialog.connections {
   font-weight: 500;
   gap: 5px;
   min-width: 0;
-  max-width: 36%;
   white-space: nowrap;
 }
 .picker svg {
-  width: 12px;
+  width: 16px;
   color: var(--dim);
 }
 .picker[aria-expanded="true"] {
@@ -1328,31 +1326,6 @@ dialog.connections {
 .pickLabel {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.meter {
-  display: flex;
-  align-items: end;
-  gap: 2px;
-  height: 14px;
-  flex: none;
-}
-.meter i {
-  width: 2.5px;
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-}
-.meter i:nth-child(2) {
-  height: 7px;
-}
-.meter i:nth-child(3) {
-  height: 10px;
-}
-.meter i:nth-child(4) {
-  height: 13px;
-}
-.meter i.filled {
-  background: var(--green);
 }
 .popover {
   background: var(--surface);
@@ -1384,22 +1357,162 @@ dialog.connections {
   text-align: left;
   padding: 10px 12px;
 }
-.menuCopy {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-.menuCopy strong {
-  font-weight: 500;
-}
-.popover [aria-checked="true"] {
-  background: var(--selected);
-  color: var(--green);
-}
 .popover button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+/* Both composers share a single model and reasoning dialog. */
+.modelPicker {
+  width: min(554px, 100vw - 16px);
+  height: 394px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 192px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 16px 44px var(--shade), 0 2px 6px var(--shadow);
+}
+.modelPicker button {
+  gap: 7px;
+  padding: 6px 8px;
+  min-height: 34px;
+  border-radius: 6px;
+}
+.modelPicker .pickLabel {
+  min-width: 0;
+  white-space: nowrap;
+}
+.providerRail, .modelTraits, .modelList {
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.providerRail {
+  padding: 4px;
+  border-right: 1px solid var(--line);
+}
+.providerRail button {
+  position: relative;
+  justify-content: center;
+}
+.providerRail svg { width: 20px; height: 20px; }
+.providerRail button:first-child { margin-bottom: 9px; }
+.providerRail button:first-child::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -5px;
+  border-bottom: 1px solid var(--line);
+}
+.providerRail [aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  height: 20px;
+  width: 3px;
+  background: var(--green);
+  border-radius: 4px;
+}
+.modelCenter { display: flex; flex-direction: column; }
+.modelSearch, .traitHeading, .modelFooter, .tierSwitch, .modelRow {
+  display: flex;
+  align-items: center;
+}
+.modelSearch, .traitHeading {
+  gap: 6px;
+  height: 42px;
+  flex: none;
+  color: var(--dim);
+  margin-inline: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.modelSearch:focus-within { border-color: var(--green); }
+.modelSearch input {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+}
+.modelRow button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.modelRow svg, .modelList > button, .modelFooter, .modelTraits small {
+  color: var(--dim);
+}
+.modelRow .favorite {
+  width: auto;
+  padding: 4px;
+  opacity: 0;
+}
+.modelRow:hover .favorite, .modelRow:focus-within .favorite,
+.modelRow .favorite[aria-pressed="true"] { opacity: 1; }
+.favorite[aria-pressed="true"] svg, .providerRail button:first-child svg {
+  fill: currentColor;
+}
+.modelRow kbd {
+  display: block;
+  margin-inline: 4px 8px;
+  padding: 1px 5px;
+  background: var(--hover);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.modelTraits {
+  padding-top: 0;
+  border-left: 1px solid var(--line);
+}
+.traitHeading {
+  justify-content: space-between;
+  margin: 0 4px 8px;
+}
+.modelTraits small { font-size: 12px; }
+.modelTraits button :first-child { margin-left: auto; }
+.modelAccess {
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  padding: 6px 8px 0;
+}
+.modelFooter {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.modelFooter button {
+  width: auto;
+  min-height: 26px;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.modelFooter > button { margin-left: auto; }
+.tierSwitch {
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+.tierSwitch [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.tierSwitch svg { width: 13px; height: 13px; }
+@media (max-width: 500px) {
+  .modelPicker {
+    grid-template-columns: 38px minmax(0, 1fr) 36%;
+    font-size: 13px;
+  }
+  .modelPicker button { gap: 4px; padding-inline: 4px; }
+  .modelList, .modelTraits { padding-inline: 3px; }
+  .modelSearch { margin-inline: 6px; }
+  .modelRow kbd, .traitHeading span, .modelTraits button small { display: none; }
+  .modelFooter { padding-inline: 6px; }
+}
+@media (max-width: 390px) {
+  .modelRow button:first-child svg:first-child { display: none; }
 }
 .connections p {
   font-size: calc(var(--ui-size) - 1px);
@@ -1490,15 +1603,6 @@ dialog.connections {
     width: 11px;
   }
 }
-@container (max-width:350px) {
-  .picker .meter {
-    display: none;
-  }
-  .picker {
-    max-width: 40%;
-  }
-}
-
 /* Keep the right transcript mounted while browsing its thread list. */
 #second {
   position: relative;
@@ -1589,9 +1693,6 @@ dialog.connections {
 
 form > .row {
   margin-top: 5px;
-}
-:is(#effortButton, #effort2Button) {
-  color: var(--dim);
 }
 :is(#send, #send2):disabled {
   background: var(--hover);

@@ -99,57 +99,45 @@ $("#settings").onclick = showAppearance;
 modal.addEventListener("close", () => {
   if (!modal.open) modal.classList.remove("appearance", "connections");
 });
-const pickerMenu = el("div", "popover");
+const pickerMenu = el("div", "popover modelPicker");
 pickerMenu.hidden = true;
-pickerMenu.setAttribute("role", "menu");
+pickerMenu.setAttribute("role", "dialog");
+pickerMenu.setAttribute("aria-label", "Model and reasoning");
 pickerMenu.id = "choices";
 body.append(pickerMenu);
 let picker = null;
-const descriptions = {
-  none: "No extra reasoning",
-  minimal: "Very short reasoning",
-  low: "Quick, focused tasks",
-  medium: "Balanced for everyday coding",
-  high: "More time for complex changes",
-  xhigh: "Deep reasoning for hard problems",
-  max: "Highest available reasoning",
-};
-function meter(value, options) {
-  const glyph = el("span", "meter"),
-    n = options.indexOf(value);
-  const active =
-    value === "none"
-      ? 0
-      : Math.round(1 + (3 * n) / Math.max(options.length - 1, 1));
-  for (let i = 0; i < 4; i++) glyph.append(el("i", i < active ? "filled" : ""));
-  glyph.setAttribute("aria-hidden", "true");
-  return glyph;
+const favorites = new Set();
+const favoriteKey = "onsen-code.favorite-models";
+try {
+  const saved = JSON.parse(localStorage.getItem(favoriteKey));
+  if (Array.isArray(saved)) for (const id of saved) favorites.add(id);
+} catch {}
+
+function shortModel(name) {
+  return name.replace(/^GPT-/, "").replace(/-(?=[A-Z])/g, " ");
+}
+function selectedModel(suffix) {
+  return models.find((m) => m.model === $("#model" + suffix).value);
 }
 function updatePickers(suffix) {
-  for (const k of ["model", "effort"]) {
-    const selector = $("#" + k + suffix),
-      b = $("#" + k + suffix + "Button");
-    b.hidden = selector.options.length === 0;
-    const display = selector.selectedOptions[0]?.text || "Default";
-    b.setAttribute(
-      "aria-label",
-      (k === "model" ? "Model" : "Effort") +
-        " · " +
-        display +
-        (suffix ? " · right pane" : ""),
-    );
-    b.title = display;
-    b.replaceChildren();
-    if (k === "effort")
-      b.append(
-        meter(
-          selector.value,
-          Array.from(selector.options, (x) => x.value),
-        ),
-      );
-    b.append(el("span", "pickLabel", display));
-    b.insertAdjacentHTML("beforeend", icon("chevron-down"));
-  }
+  const model = $("#model" + suffix),
+    effort = $("#effort" + suffix);
+  const b = $("#model" + suffix + "Button");
+  const name = model.selectedOptions[0]?.text || "";
+  const level = effort.selectedOptions[0]?.text || "";
+  const speed =
+    (suffix ? second : current)?.tier ?? selectedModel(suffix)?.currentTier;
+  b.hidden = !name;
+  b.title = [name, level, speed === "priority" ? "Fast" : ""]
+    .filter(Boolean)
+    .join(" · ");
+  b.setAttribute(
+    "aria-label",
+    "Model · " + b.title + (suffix ? " · right pane" : ""),
+  );
+  b.innerHTML = icon("provider");
+  b.append(el("span", "pickLabel", [shortModel(name), level].join(" ").trim()));
+  if (speed === "priority") b.insertAdjacentHTML("beforeend", icon("bolt"));
 }
 function dismissPicker(restore = false) {
   if (!picker) return;
@@ -158,91 +146,290 @@ function dismissPicker(restore = false) {
   b.setAttribute("aria-expanded", "false");
   pickerMenu.hidden = true;
   pickerMenu.replaceChildren();
+  pickerMenu.onkeydown = null;
   if (restore) b.focus({ preventScroll: true });
 }
 function positionPicker() {
   if (!picker) return;
   const rect = picker.button.getBoundingClientRect();
-  if (!rect.width) {
-    dismissPicker();
-    return;
-  }
-  pickerMenu.style.maxHeight = Math.max(90, rect.top - 22) + "px";
+  if (!rect.width) return dismissPicker();
+  pickerMenu.style.maxHeight = Math.max(100, rect.top - 16) + "px";
   pickerMenu.style.left =
-    Math.max(
-      8,
-      Math.min(
-        innerWidth - pickerMenu.offsetWidth - 8,
-        rect.right - pickerMenu.offsetWidth,
-      ),
-    ) + "px";
+    Math.max(8, Math.min(innerWidth - 8, rect.right) - pickerMenu.offsetWidth) +
+    "px";
   pickerMenu.style.bottom = innerHeight - rect.top + 8 + "px";
 }
-function openPicker(k, suffix) {
+function openPicker(kind, suffix) {
   const t = suffix ? second : current,
-    b = $("#" + k + suffix + "Button"),
-    s = $("#" + k + suffix);
-  if (!t || t.readonly || !s.options.length || modal.open) return;
-  if (picker?.button === b) {
-    dismissPicker(true);
-    return;
-  }
+    trigger = $("#model" + suffix + "Button");
+  const model = $("#model" + suffix),
+    effort = $("#effort" + suffix);
+  if (!t || t.readonly || !model.options.length || modal.open) return;
+  if (picker?.button === trigger) return dismissPicker(true);
   dismissPicker();
-  picker = { owner: t, button: b, suffix };
-  const label = k === "model" ? "Model" : "Reasoning effort";
-  pickerMenu.setAttribute("aria-label", label);
-  b.setAttribute("aria-expanded", "true");
-  const head = el("div", "menuHeader", label);
-  head.append(el("span", "", live ? "Codex" : "Demo"));
-  pickerMenu.append(head);
-  const values = Array.from(s.options, (o) => o.value);
-  for (const option of s.options) {
-    const row = button("", () => {
-      if (picker?.owner !== (suffix ? second : current)) return dismissPicker();
-      s.value = option.value;
-      s.dispatchEvent(new Event("change"));
-      updatePickers(suffix);
-      dismissPicker(true);
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        b.animate([{ transform: "scale(.96)" }, { transform: "scale(1)" }], {
-          duration: 160,
-        });
-    });
-    row.setAttribute("role", "menuitemradio");
-    row.setAttribute("aria-checked", String(option.selected));
-    row.tabIndex = -1;
-    if (k === "effort") row.append(meter(option.value, values));
-    const copy = el("span", "menuCopy");
-    copy.append(el("strong", "", option.text));
-    if (k === "effort" && descriptions[option.value])
-      copy.append(el("small", "", descriptions[option.value]));
-    row.append(copy);
-    if (option.selected) row.insertAdjacentHTML("beforeend", icon("check"));
-    pickerMenu.append(row);
+  picker = { owner: t, button: trigger, suffix };
+  trigger.setAttribute("aria-expanded", "true");
+  const rail = el("div", "providerRail"),
+    center = el("div", "modelCenter"),
+    searchBox = el("label", "modelSearch"),
+    search = el("input"),
+    list = el("div", "modelList"),
+    traits = el("div", "modelTraits"),
+    footer = el("div", "modelFooter");
+  search.placeholder = "Search models…";
+  search.setAttribute("aria-label", "Search models");
+  searchBox.innerHTML = icon("search");
+  searchBox.append(search);
+  center.append(searchBox, list);
+  pickerMenu.append(rail, center, traits, footer);
+  let starred = false,
+    expanded = false;
+  const tab = (title, glyph, value) => {
+    const b = button(
+      "",
+      () => {
+        starred = value;
+        search.value = "";
+        renderList();
+        search.focus();
+      },
+      glyph,
+    );
+    b.setAttribute("aria-label", title);
+    b.title = title;
+    rail.append(b);
+    return b;
+  };
+  const star = tab("Favorites", "star", true),
+    provider = tab(live ? "Codex" : "Demo", "provider", false);
+  function apply(select, value) {
+    if (t !== (suffix ? second : current)) return dismissPicker();
+    if (select.value !== value) {
+      select.value = value;
+      select.dispatchEvent(new Event("change"));
+    }
+    updatePickers(suffix);
   }
+  function renderList() {
+    star.setAttribute("aria-pressed", String(starred));
+    provider.setAttribute("aria-pressed", String(!starred));
+    list.replaceChildren();
+    const q = search.value.trim().toLowerCase();
+    let hidden = 0,
+      index = 0;
+    for (const o of model.options) {
+      const fav = favorites.has(o.value);
+      if (
+        (starred && !fav) ||
+        !(o.text + " " + o.value).toLowerCase().includes(q)
+      )
+        continue;
+      if (
+        !q &&
+        !expanded &&
+        !fav &&
+        !o.selected &&
+        models.find((m) => m.model === o.value)?.legacy
+      ) {
+        hidden++;
+        continue;
+      }
+      const row = el("div", "modelRow");
+      const choose = button(
+        "",
+        () => {
+          apply(model, o.value);
+          renderTraits();
+          renderList();
+          if (!effort.options.length) dismissPicker(true);
+          else search.focus({ preventScroll: true });
+        },
+        "provider",
+      );
+      choose.append(el("span", "pickLabel", o.text));
+      choose.title = o.text;
+      choose.setAttribute("aria-pressed", String(o.selected));
+      if (o.selected) choose.insertAdjacentHTML("beforeend", icon("check"));
+      const favorite = button(
+        "",
+        () => {
+          if (favorites.has(o.value)) favorites.delete(o.value);
+          else favorites.add(o.value);
+          try {
+            localStorage.setItem(favoriteKey, JSON.stringify([...favorites]));
+          } catch {}
+          renderList();
+          search.focus({ preventScroll: true });
+        },
+        "star",
+      );
+      favorite.className = "favorite";
+      favorite.title = (fav ? "Unfavorite " : "Favorite ") + o.text;
+      favorite.setAttribute("aria-label", favorite.title);
+      favorite.setAttribute("aria-pressed", String(fav));
+      row.append(choose, favorite);
+      if (++index <= 9)
+        row.append(
+          el(
+            "kbd",
+            "",
+            (navigator.platform.includes("Mac") ? "⌘" : "Ctrl+") + index,
+          ),
+        );
+      list.append(row);
+    }
+    if (hidden)
+      list.append(
+        button("Show more", () => {
+          expanded = true;
+          renderList();
+          search.focus();
+        }),
+      );
+    if (!list.childElementCount)
+      list.append(
+        el(
+          "p",
+          "muted",
+          starred && !q ? "Star a model to pin it here." : "No matching models",
+        ),
+      );
+  }
+  function renderTraits() {
+    const m = selectedModel(suffix);
+    traits.replaceChildren();
+    footer.replaceChildren();
+    const heading = el("div", "traitHeading", "Reasoning");
+    heading.append(
+      el("span", "pickLabel", shortModel(model.selectedOptions[0].text)),
+    );
+    traits.append(heading);
+    if (!effort.options.length)
+      traits.append(el("p", "muted", "Managed by the model"));
+    for (const option of effort.options) {
+      const row = button(option.text, () => {
+        apply(effort, option.value);
+        dismissPicker(true);
+      });
+      row.setAttribute("aria-pressed", String(option.selected));
+      if (option.value === (m?.defaultReasoningEffort ?? "medium"))
+        row.append(el("small", "", "Default"));
+      if (option.selected) row.insertAdjacentHTML("beforeend", icon("check"));
+      traits.append(row);
+    }
+    if (m?.accessLabel) {
+      const access = el("div", "modelAccess");
+      access.append(
+        el("small", "", "Cyber Access"),
+        el("div", "", m.accessLabel),
+      );
+      traits.append(access);
+    }
+    if (m?.tiers?.length > 1) {
+      const speed = el("div", "tierSwitch");
+      for (const id of m.tiers) {
+        const fast = id === "priority";
+        const choice = button(
+          fast ? "Fast" : "Standard",
+          () => {
+            if (t !== (suffix ? second : current)) return dismissPicker();
+            t.tier = id;
+            updatePickers(suffix);
+            renderTraits();
+            search.focus({ preventScroll: true });
+          },
+          fast ? "bolt" : undefined,
+        );
+        choice.title = fast
+          ? "Fast mode may use more of your plan"
+          : "Standard speed";
+        choice.setAttribute(
+          "aria-pressed",
+          String(id === (t.tier ?? m.currentTier)),
+        );
+        speed.append(choice);
+      }
+      footer.append(speed);
+    }
+    if (live) {
+      const access = button(
+        "Approvals",
+        () => {
+          dismissPicker(true);
+          $("#status" + suffix + " .approvals").click();
+        },
+        "shield-check",
+      );
+      footer.append(access);
+    } else footer.append(el("span", "muted", "Demo mode"));
+  }
+  renderList();
+  renderTraits();
   pickerMenu.hidden = false;
   positionPicker();
-  pickerMenu
-    .querySelector("[aria-checked=true]")
-    ?.focus({ preventScroll: true });
-  pickerMenu
-    .querySelector("[aria-checked=true]")
-    ?.scrollIntoView({ block: "nearest" });
+  const effortFocus = () =>
+    traits.querySelector("button[aria-pressed=true]")?.focus();
+  search.focus();
+  if (kind === "effort") effortFocus();
+  pickerMenu.onkeydown = (e) => {
+    if (e.isComposing) return;
+    const rows = [...list.querySelectorAll(".modelRow > button:first-child")];
+    const inTraits = traits.contains(e.target);
+    const choices = inTraits ? [...traits.querySelectorAll("button")] : rows;
+    const i = choices.indexOf(e.target);
+    if (e.key === "Escape") dismissPicker(true);
+    else if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key))
+      rows[Number(e.key) - 1]?.click();
+    else if (e.key === "Enter" && e.target === search) rows[0]?.click();
+    else if (
+      e.key === "ArrowRight" &&
+      ((i >= 0 && !inTraits) ||
+        (e.target === search && search.selectionStart === search.value.length))
+    ) {
+      if (i >= 0) rows[i].click();
+      else if (search.value) rows[0]?.click();
+      if (picker) effortFocus();
+    } else if (e.key === "ArrowLeft" && inTraits) search.focus();
+    else if (
+      choices.length &&
+      ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) &&
+      (i >= 0 || e.target === search)
+    ) {
+      const last = choices.length - 1;
+      let n;
+      if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = last;
+      else if (e.key === "ArrowUp") n = i <= 0 ? last : i - 1;
+      else n = i === last ? 0 : i + 1;
+      choices[n].focus();
+    } else {
+      e.stopPropagation();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  search.oninput = renderList;
 }
 for (const suffix of ["", "2"]) {
-  for (const k of ["model", "effort"]) {
-    const b = $("#" + k + suffix + "Button");
-    b.setAttribute("aria-controls", "choices");
-    b.onclick = () => openPicker(k, suffix);
-    b.onkeydown = (e) => {
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        openPicker(k, suffix);
-      }
-    };
-  }
+  const b = $("#model" + suffix + "Button");
+  b.setAttribute("aria-controls", "choices");
+  // Keep focus inside the dialog until the trigger's click toggles it closed.
+  b.onmousedown = (e) => {
+    if (picker?.button === b) e.preventDefault();
+  };
+  b.onclick = () => openPicker("model", suffix);
+  b.onkeydown = (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      openPicker("model", suffix);
+    }
+  };
   updatePickers(suffix);
 }
+pickerMenu.addEventListener("focusout", (e) => {
+  if (e.relatedTarget && !pickerMenu.contains(e.relatedTarget)) dismissPicker();
+});
 window.addEventListener("resize", positionPicker);
 document.addEventListener("onsen-code-options", (e) => {
   if (picker && picker.owner !== (picker.suffix ? second : current))
@@ -282,21 +469,6 @@ document.addEventListener(
           key === "i" ? "model" : "effort",
           picker?.suffix ?? (e.target.closest("#second") ? "2" : ""),
         ),
-      );
-    if (!picker) return;
-    if (key === "escape" || key === "tab")
-      return use(() => dismissPicker(true));
-    const rows = [...pickerMenu.querySelectorAll("button")],
-      i = rows.indexOf(document.activeElement);
-    if (["home", "end", "arrowdown", "arrowup"].includes(key))
-      use(() =>
-        rows[
-          key === "home"
-            ? 0
-            : key === "end"
-              ? rows.length - 1
-              : (i + (key === "arrowdown" ? 1 : -1) + rows.length) % rows.length
-        ].focus(),
       );
   },
   true,

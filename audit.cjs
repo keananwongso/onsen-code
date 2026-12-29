@@ -48,9 +48,8 @@ const { chromium } = require("playwright-core"),
     assert.deepEqual(swapped, { visible: 1, stored: 1 });
     assert.equal(await page.locator("#images img").count(), 0);
     await page.click("#model2Button");
-    await page.locator("#choices button").nth(1).click();
-    await page.click("#effort2Button");
-    await page.locator("#choices button").filter({ hasText: "High" }).click();
+    await page.locator(".modelRow > button:first-child").nth(1).click();
+    await page.locator(".modelTraits button").filter({ hasText: "High" }).click();
     await page.setInputFiles("#uploads", "shots/review.png");
     await page.fill("main:first-of-type textarea", "Keep me here");
     await page.fill("#second textarea", "Right only");
