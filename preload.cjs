@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld("onsenCode", {
   openRelease: call("openRelease"),
   onUpdates: (fn) => ipcRenderer.on("show-updates", () => fn()),
   connect: call("connect"),
+  recentProjects: call("recentProjects"),
+  forgetProject: call("forgetProject"),
   discover: call("discover"),
   install: call("install"),
   pick: call("pick"),

@@ -1441,7 +1441,7 @@ function openWorkspace() {
   $("#rail").append($("#railFoot"));
   $("#shell").hidden = false;
 }
-async function connectCodex() {
+async function connectCodex(recent) {
   if (threads.some((t) => t.busy)) {
     dialog("Finish the demo first");
     opts.textContent =
@@ -1454,7 +1454,7 @@ async function connectCodex() {
       "Choose a trusted project and confirm the plan connection." +
       (current ? " Connecting replaces the demo threads and drafts." : "");
     const requestedProfile = startProfile.value;
-    const data = await api.connect(requestedProfile);
+    const data = await api.connect(requestedProfile, recent);
     modal.close();
     if (!data) return;
     startProfile.value = requestedProfile;
@@ -1567,7 +1567,7 @@ if (api && !api.demoOnly) {
   $("#welcome").hidden = false;
   $("#welcome > div").append($("#railFoot"));
   $("#account").textContent = "Codex setup";
-  $("#connect").onclick = connectCodex;
+  $("#connect").onclick = () => connectCodex();
   $("#tryDemo").onclick = startDemo;
 } else startDemo();
 if (!navigator.platform.includes("Mac"))

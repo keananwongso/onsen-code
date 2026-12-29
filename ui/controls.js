@@ -309,6 +309,34 @@ const profiles = {
 const startProfile = $("#startProfile");
 for (const [id, name] of Object.entries(profiles))
   startProfile.add(new Option(name, id));
+function showRecentProjects(items) {
+  const list = $("#recents");
+  list.replaceChildren(el("small", "", "Recent projects"));
+  list.hidden = !items.length;
+  $("#connect").lastChild.textContent = items.length ? "Open another folder" : "Connect local Codex";
+  for (const {folder} of items) {
+    const open = button("", () => connectCodex(folder), "folder");
+    const name = el("span");
+    name.append(el("strong", "", label(folder)), el("small", "", folder));
+    open.title = folder;
+    open.append(name);
+    const forget = button("", async () => {
+      showRecentProjects(await api.forgetProject(folder));
+    }, "x");
+    forget.title = "Forget " + label(folder);
+    forget.setAttribute("aria-label", forget.title);
+    const row = el("div", "row");
+    row.append(open, forget);
+    list.append(row);
+  }
+}
+if (api?.recentProjects && !api.demoOnly) {
+  api.recentProjects().then((items) => {
+    if (items.length && !live && !startProfile.matches(":focus"))
+      startProfile.value = items[0].profile;
+    showRecentProjects(items);
+  });
+}
 $("#connections").onclick = () => {
   dialog("MCP connections");
   modal.classList.add("connections");

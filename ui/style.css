@@ -1822,3 +1822,23 @@ nav .running { animation: breathe .8s infinite alternate; color: var(--green); }
 
 .activity small { font-size: .9em; color: var(--dim); }
 .activeTool small { color: var(--green); animation: breathe .85s infinite alternate; }
+
+#recents {
+  max-height: min(232px, 32vh);
+  overflow: auto;
+  margin: 14px 0;
+  text-align: left;
+}
+#recents small { display: block; color: var(--dim); }
+#recents > small { margin-bottom: 5px; }
+#recents .row { border-top: 1px solid var(--line); }
+#recents button:first-child { text-align: left; min-width: 0; flex: 1; }
+#recents button span { min-width: 0; }
+#recents button :is(strong,small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#recents button small { text-align: left; }
+#recents button:last-child { color: var(--dim); }

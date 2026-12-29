@@ -82,12 +82,47 @@ async function install() {
     throw Error("The runtime was not found after setup.");
   return "T3 is ready. Sign in with ChatGPT via the Codex CLI, then connect.";
 }
-async function connect(profile) {
+// Only successful native folder choices become candidates for reopening.
+function recentProjects() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "recent-projects.json"), "utf8"));
+    return saved.filter(({ folder, profile }) =>
+      typeof folder === "string" && path.isAbsolute(folder) &&
+      ["dedicated", "standard"].includes(profile)).slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+function saveProjects(items) {
+  const file = path.join(app.getPath("userData"), "recent-projects.json");
+  fs.writeFileSync(file + ".tmp", JSON.stringify(items.slice(0, 6)), {mode: 0o600});
+  fs.renameSync(file + ".tmp", file);
+  return items.slice(0, 6);
+}
+function remember(folder, profile) {
+  try {
+    saveProjects([{folder, profile}, ...recentProjects().filter(p => p.folder !== folder)]);
+  } catch {
+    console.warn("Unable to save recent projects");
+  }
+}
+let connectedProfile;
+async function connect(profile, recent) {
   if (connecting || host) throw Error("Already connecting or connected");
   connecting = true;
   try {
-    const dir = await folder();
-    if (!dir) return;
+    let dir;
+    if (recent === undefined) {
+      dir = await folder();
+      if (!dir) return;
+    } else {
+      if (!recentProjects().some(p => p.folder === recent))
+        throw Error("Choose this project in Finder first.");
+      const canonical = await fs.promises.realpath(recent).catch(() => null);
+      if (canonical !== recent || !(await fs.promises.stat(recent)).isDirectory())
+        throw Error("This project moved or is unavailable. Choose its folder again.");
+      dir = recent;
+    }
     const env = local(profile);
     if (!fs.existsSync(binary(env)))
       throw Error("Choose Install or verify T3 first.");
@@ -109,7 +144,10 @@ async function connect(profile) {
       if (!win.isDestroyed())
         win.webContents.send("event", { id, type, value });
     });
-    return await host.ready(binary(env), env, dir);
+    const result = await host.ready(binary(env), env, dir);
+    connectedProfile = profile;
+    remember(dir, profile);
+    return result;
   } catch (e) {
     host?.close();
     host = null;
@@ -186,6 +224,8 @@ app.whenReady().then(() => {
   }
   for (const [channel, fn] of Object.entries({
     connect,
+    recentProjects,
+    forgetProject: (dir) => saveProjects(recentProjects().filter(p => p.folder !== dir)),
     checkUpdates: check,
     downloadUpdate: async (channel) => {
       const offer = offers.get(channel);
@@ -222,7 +262,10 @@ app.whenReady().then(() => {
     install,
     pick: async () => {
       const dir = await folder();
-      return dir && host.add(dir);
+      if (!dir) return;
+      await host.add(dir);
+      remember(dir, connectedProfile);
+      return dir;
     },
     files: (folder, query) => host.files(folder, query),
     send: (x) => host.deliver(x),

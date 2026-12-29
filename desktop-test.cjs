@@ -4,6 +4,10 @@ const { _electron } = require("playwright-core"),
   const profile = require("node:fs").mkdtempSync(
     require("node:path").join(require("node:os").tmpdir(), "onsen-desktop-"),
   );
+  require("node:fs").writeFileSync(
+    require("node:path").join(profile, "recent-projects.json"),
+    JSON.stringify([{folder: profile + "/moved", profile: "standard"}]),
+  );
   const app = await _electron.launch({
     args: [
       ...(process.platform === "linux" ? ["--ozone-platform=headless"] : []),
@@ -19,6 +23,17 @@ const { _electron } = require("playwright-core"),
     await page.waitForSelector("#connect", { timeout: 15000 });
     assert.equal(await page.locator(".card, nav button, #projects button").count(), 0);
     assert(!(await page.isVisible("textarea")));
+    await page.waitForSelector("#recents button");
+    assert.equal(await page.inputValue("#startProfile"), "standard");
+    await page.click("#recents button:first-child");
+    await page.waitForSelector('#options:has-text("moved or is unavailable")');
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", {name:"Forget moved"}).click();
+    await page.waitForSelector("#recents", {state:"hidden"});
+    await page.reload();
+    await page.waitForSelector("#connect");
+    assert.deepEqual(await page.evaluate(() => window.onsenCode.recentProjects()), []);
+    await assert.rejects(page.evaluate(() => window.onsenCode.connect("standard", "/")), /Finder/);
     await page.setViewportSize({ width: 620, height: 520 });
     await page.locator("#startProfile").evaluate((select) => {
       const ctx = document.createElement("canvas").getContext("2d");
